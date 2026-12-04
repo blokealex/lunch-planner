@@ -19,9 +19,9 @@ for (;;) {
   const name = (await ask('Name (empty to finish): ')).toLowerCase();
   if (!name) break;
   if (!/^[a-z0-9._-]+$/.test(name)) { console.log('  Use letters and numbers only, no spaces.\n'); continue; }
-  const r = (await ask('Grown-up or child? (g/c): ')).toLowerCase();
-  const role = r.startsWith('c') ? 'child' : r.startsWith('g') || r.startsWith('p') ? 'parent' : null;
-  if (!role) { console.log('  Type g or c.\n'); continue; }
+  const r = (await ask('p = plans the meals, e = grown-up who picks their own lunches, c = child (p/e/c): ')).toLowerCase();
+  const role = r.startsWith('c') ? 'child' : r.startsWith('e') ? 'eater' : r.startsWith('p') || r.startsWith('g') ? 'parent' : null;
+  if (!role) { console.log('  Type p, e or c.\n'); continue; }
   const pw = await ask('Password (nothing shows as you type): ', true);
   if (pw.length < 8) { console.log('  Use at least 8 characters. Try this person again.\n'); continue; }
   if (pw !== await ask('Again: ', true)) { console.log('  The passwords did not match. Try this person again.\n'); continue; }

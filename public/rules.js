@@ -9,9 +9,11 @@ export const NEED = ['starch', 'protein', 'veg', 'fruit', 'dairy'];
 export const GROUPS = [...NEED, 'extra'];
 
 export const NUT = /\b(nuts?|peanuts?|almonds?|cashews?|hazelnuts?|walnuts?|pecans?|pistachios?|nutella|satay|praline|marzipan)\b/i;
-export const TREAT = /crisp|chocolate|sweets|biscuit|(?<!rice )cake|cookie|doughnut|brownie|muffin|haribo|flapjack/i;
+export const TREAT = /crisp|chocolate|sweets|biscuit|(?<!rice |oat)cake|cookie|doughnut|brownie|muffin|haribo|flapjack/i;
 
 export const isTreat = v => TREAT.test(v || '');
+/** Groups this person must pick every day: their own list, or all five NHS groups. */
+export const requiredOf = s => (Array.isArray(s?.required) && s.required.length ? NEED.filter(g => s.required.includes(g)) : NEED);
 export const hasNuts = v => NUT.test(v || '');
 
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -23,14 +25,16 @@ export function menuFor(settings, group) {
 
 /**
  * Checks a whole week of picks against the parent's settings.
- * settings: { kidDays, menu, nutFree, treats, maxRep }
+ * settings: one lunch eater: { days, menu, nutFree, treats, maxRep, required }
+ *   required: the groups that must be picked every day (defaults to all five NHS groups)
  * picks: { tue: { starch, protein, veg, fruit, dairy, extra? }, ... }
  * Returns { ok, errors, clean } where clean holds the menu's own spelling of each choice.
  */
 export function validatePicks(settings, picks) {
   const errors = [];
   const clean = {};
-  const days = settings.kidDays || [];
+  const days = settings.days || [];
+  const required = requiredOf(settings);
   if (!picks || typeof picks !== 'object' || Array.isArray(picks)) return { ok: false, errors: ['No lunches were sent.'], clean };
 
   for (const d of Object.keys(picks)) if (!days.includes(d)) errors.push(`${d} is not a packed-lunch day.`);
@@ -42,7 +46,7 @@ export function validatePicks(settings, picks) {
     for (const g of GROUPS) {
       const v = typeof box[g] === 'string' ? box[g].trim() : '';
       if (!v) {
-        if (g !== 'extra') errors.push(`${d}: pick ${g}.`);
+        if (required.includes(g)) errors.push(`${d}: pick ${g}.`);
         continue;
       }
       const match = menuFor(settings, g).find(o => same(o, v));
@@ -72,7 +76,7 @@ export function validatePicks(settings, picks) {
  * week: that week's kid boxes, keyed by day.
  */
 export function blockedReason(settings, week, day, group, option) {
-  const others = (settings.kidDays || []).filter(d => d !== day);
+  const others = (settings.days || []).filter(d => d !== day);
   const uses = others.filter(d => same(week[d]?.[group], option)).length;
   if (uses >= (settings.maxRep ?? 2)) return 'Had enough this week';
   if (group === 'extra' && isTreat(option)) {

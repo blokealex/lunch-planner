@@ -1,12 +1,12 @@
 // Makes a login for hosts that keep logins in the LUNCH_USERS setting (e.g. Netlify).
-//   npm run hash-user -- <name> <parent|child>
+//   npm run hash-user -- <name> <parent|eater|child>
 // Prints one JSON entry. LUNCH_USERS is a JSON list of these entries.
 import readline from 'node:readline';
 import bcrypt from 'bcryptjs';
 
 const [name, role] = process.argv.slice(2);
-if (!name || !['parent', 'child'].includes(role)) {
-  console.error('Usage: npm run hash-user -- <name> <parent|child>');
+if (!name || !['parent', 'eater', 'child'].includes(role)) {
+  console.error('Usage: npm run hash-user -- <name> <parent|eater|child>');
   process.exit(1);
 }
 

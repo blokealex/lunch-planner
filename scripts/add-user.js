@@ -1,13 +1,13 @@
 // Adds a login, or changes an existing one's password.
-//   npm run add-user -- <name> <parent|child>
+//   npm run add-user -- <name> <parent|eater|child>
 import path from 'node:path';
 import readline from 'node:readline';
 import bcrypt from 'bcryptjs';
 import { createStore } from '../lib/store.js';
 
 const [name, role] = process.argv.slice(2);
-if (!name || !['parent', 'child'].includes(role)) {
-  console.error('Usage: npm run add-user -- <name> <parent|child>');
+if (!name || !['parent', 'eater', 'child'].includes(role)) {
+  console.error('Usage: npm run add-user -- <name> <parent|eater|child>');
   process.exit(1);
 }
 

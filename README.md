@@ -3,7 +3,7 @@
 A family meal planner with a lunchbox picker for kids.
 
 - **Grown-ups** plan the week's dinners, their own lunches and the kids' packed lunches, and get a shopping list built from all of it.
-- **Kids** log in to a picker that only shows foods a grown-up has approved. A lunchbox can't be finished until it has one item from each NHS food group: starchy food, protein, veg, fruit and dairy. Treats and repeats are capped by limits the grown-ups set. The server checks every rule again when the week is sent, so the limits hold even if someone tinkers with the browser.
+- **Anyone who takes a packed lunch** (a child, or a grown-up who eats lunches but doesn't plan them) gets their own picker for next week. Each person has their own menu of approved foods, lunch days, won't-eat list and nut rule. They also have their own list of food groups they must pick every day: for a child, all five NHS groups (starchy food, protein, veg, fruit and dairy). Treats and repeats are capped by limits the grown-ups set. The server checks every rule again when a week is sent, so the limits hold even if someone tinkers with the browser.
 
 Everyone logs in. Nothing is public.
 
@@ -14,12 +14,15 @@ Needs Node 22.9 or newer.
 ```sh
 npm install
 cp .env.example .env          # then put a long random string in SESSION_SECRET
-npm run add-user -- alex parent
+npm run add-user -- alex parent    # plans everything
+npm run add-user -- jo eater       # a grown-up who picks their own lunches
 npm run add-user -- sam child
 npm start                     # http://localhost:3000
 ```
 
 Run `npm run add-user` again with an existing name to change that person's password or role. `npm test` runs the tests.
+
+Then, on the planner's Lunchboxes tab, add each lunch eater and put their login name under "Their picker". That's how their picker finds them.
 
 ## How it fits together
 
@@ -71,7 +74,7 @@ Netlify has no lasting disk, so there the plan lives in Netlify Blobs (`lib/blob
 npm run make-users
 ```
 
-It asks for each person's name, whether they're a grown-up or a child, and a password, then prints one line. Paste that line, from `[` to `]`, into Netlify as `LUNCH_USERS`. Run it again with everyone to add or change a login, since it replaces the whole list. The function code and `netlify.toml` live in the website repo.
+It asks for each person's name, what they do (p plans the meals, e is a grown-up who picks their own lunches, c is a child) and a password, then prints one line. Paste that line, from `[` to `]`, into Netlify as `LUNCH_USERS`. Run it again with everyone to add or change a login, since it replaces the whole list. The function code and `netlify.toml` live in the website repo.
 
 ### Backups
 

@@ -50,7 +50,7 @@ button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
       <div class="save"><span id="savemsg">Loading…</span><button class="out" id="logout">Log out</button></div>
     </div>
     <nav class="tabs" id="tabs">
-      <a href="#lunchbox" data-tab="lunchbox">His lunchbox</a>
+      <a href="#lunchbox" data-tab="lunchbox">Lunchboxes</a>
       <a href="#dinners" data-tab="dinners">Family dinners</a>
       <a href="#my-lunches" data-tab="my-lunches">My lunches</a>
       <a href="#shopping" data-tab="shopping">Shopping list</a>
@@ -135,20 +135,28 @@ main{padding:22px 0 60px}
 
 <section class="panel" id="p-lunchbox" hidden>
   <div class="bar">
-    <label class="field">Lunchbox for<input id="kidname" placeholder="Your son's name" autocomplete="off"></label>
-    <div class="field">Packed-lunch days<div class="chips" id="kiddays"></div></div>
-    <label class="tog"><input type="checkbox" id="nutfree"> School is nut-free</label>
+    <div class="field">Whose lunches<div class="chips" id="people"></div></div>
+    <button class="ghost" id="addperson">Add someone</button>
+  </div>
+  <div class="bar">
+    <label class="field">Name<input id="pname" placeholder="Their name" autocomplete="off"></label>
+    <div class="field">Grown-up or child<div class="chips" id="pkind"></div></div>
+    <div class="field">Packed-lunch days<div class="chips" id="pdays"></div></div>
+    <label class="tog"><input type="checkbox" id="nutfree"> Nut-free</label>
     <label class="field" style="flex:1 1 220px">Won't eat (comma separated)<input id="dislikes" placeholder="e.g. tomatoes, egg" autocomplete="off"></label>
   </div>
   <details class="pkset">
-    <summary>His iPad picker: what he can choose and the rules</summary>
+    <summary id="pksum">Their picker: what they can choose and the rules</summary>
     <div class="bar" style="margin-top:12px">
-      <a class="btnlink" href="#pick">Open his picker</a>
+      <a class="btnlink" id="openpick" href="#pick">Open their picker</a>
+      <label class="field">Their login name<input id="plogin" placeholder="as in LUNCH_USERS" autocomplete="off"></label>
       <label class="field">Treats per week<select id="treats"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
       <label class="field">Same food at most<select id="maxrep"><option value="1">once a week</option><option value="2">twice a week</option><option value="3">3 times a week</option></select></label>
     </div>
-    <p class="samp" style="margin:0 0 12px">He has to choose one starchy food, protein, veg, fruit and dairy for every lunchbox before he can move on. He only sees the foods listed below. Anything with nuts is hidden while the nut-free switch is on. The server checks the same rules when he sends his week, so they hold even if someone fiddles with the browser.</p>
+    <div class="field" style="margin-bottom:12px">Must pick every time<div class="chips" id="preq"></div></div>
+    <p class="samp" style="margin:0 0 12px" id="pkhelp"></p>
     <div class="menus" id="menus"></div>
+    <div class="acts"><button class="ghost" id="delperson">Remove this person</button></div>
   </details>
   <div class="sum" id="kidsum"></div>
   <div class="grid" id="kidcards"></div>
@@ -217,7 +225,7 @@ h2{font-size:32px;margin:6px 0 14px}
   <div class="favs" id="favs"></div>
   <div class="acts"><button id="addfav">Add a favourite</button></div>
   <h2 style="margin-top:34px">Balanced lunchbox combos</h2>
-  <p class="samp" style="margin:-6px 0 14px">"Suggest a lunchbox" picks from these, skipping anything he won't eat and anything with nuts.</p>
+  <p class="samp" style="margin:-6px 0 14px">Ideas to borrow when you set up someone's menu. "Suggest a lunchbox" picks from that person's own menu and keeps to their rules.</p>
   <div class="favs" id="combos"></div>
 </section>
 </main>

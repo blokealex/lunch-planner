@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validatePicks, blockedReason, isWeekKey, isTreat } from '../public/rules.js';
 import { defaultState } from '../lib/defaults.js';
 
-const settings = () => { const s = defaultState(); return { kidDays: s.kidDays, menu: s.menu, nutFree: true, treats: 1, maxRep: 2 }; };
+const settings = () => defaultState().eaters[0];
 const box = (o = {}) => ({ starch: 'Wholemeal wrap', protein: 'Chicken', veg: 'Pepper strips', fruit: 'Grapes', dairy: 'Cheese cubes', ...o });
 
 test('a balanced, varied week passes', () => {
@@ -49,5 +49,12 @@ test('helpers', () => {
   assert.equal(isWeekKey('2026-12-07'), true);
   assert.equal(isWeekKey('2026-12-08'), false);
   assert.equal(isTreat('Rice cakes'), false);
+  assert.equal(isTreat('Oatcakes'), false);
   assert.equal(isTreat('Fairy cake'), true);
+});
+
+test('a grown-up can have fewer required groups', () => {
+  const s = settings(); s.required = ['starch', 'protein'];
+  const r = validatePicks(s, { tue: { starch: 'Pitta pocket', protein: 'Ham' }, wed: { starch: 'Oatcakes', protein: 'Hummus' }, thu: { starch: 'Mini bagel', protein: 'Chicken' } });
+  assert.equal(r.ok, true, r.errors.join('; '));
 });
