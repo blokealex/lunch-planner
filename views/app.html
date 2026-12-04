@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family Meal Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE warm, practical, kitchen-table; reassuring not preachy
+   IDEA the lunchbox itself: compartments that fill with colour as each food group goes in
+   PICTURE the bento cards are the picture; tomato-red header band like a lunchbox lid
+   COLOUR+TYPE white ground, tomato red lid, sunny yellow accent, soft food-group pastels; Fredoka + Nunito Sans
+   LAYOUT lid band with week + tabs, then the working planner, hanging day names for dinners */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16110e);--ink:light-dark(#1f1a16,#f4ece6);--soft:light-dark(#6b625b,#b9ada4);--line:light-dark(#e6ddd5,#3a302a);--card:light-dark(#fff,#201915);--red:light-dark(#d43a25,#a92f1d);--sun:#ffc93c;--ok:light-dark(#1f7a3a,#7fd498);--warn:light-dark(#a3420f,#ffb27a);
+--starch:light-dark(#f8e09a,#5e4b16);--protein:light-dark(#f8bcae,#5c2a21);--veg:light-dark(#bfe4b6,#24452a);--fruit:light-dark(#ffd3a6,#5a3816);--dairy:light-dark(#c6e6f4,#1f4150);--drink:light-dark(#dbe7ff,#23304d);--extra:light-dark(#ece2f5,#3b2c47);--main:light-dark(#f8e09a,#5e4b16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:800;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.lid{background:var(--red);color:#fff;padding:22px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(30px,4.5vw,46px)}
+.wk{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wk button{background:transparent;border-color:rgba(255,255,255,.55);color:#fff;padding:0 12px}
+.wk strong{font-family:Fredoka,sans-serif;font-weight:500;font-size:19px;min-width:9.5em;text-align:center}
+.save{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.save button{background:var(--sun);border-color:var(--sun);color:#1f1a16}
+.save span{font-size:14px;opacity:.9}
+.tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+.tabs a{flex:none;color:#fff;text-decoration:none;font-weight:800;padding:12px 16px;border-radius:14px 14px 0 0;min-height:44px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.samp{font-size:13px;color:var(--soft);margin:14px 0 0}
+</style>
+<header class="lid">
+  <div class="wrap">
+    <div class="top">
+      <h1>Family meal planner</h1>
+      <div class="wk"><button id="prev" aria-label="Previous week">‹</button><strong id="wklabel"></strong><button id="next" aria-label="Next week">›</button><button id="today">This week</button></div>
+      <div class="save"><span id="savemsg">Loading…</span><button class="out" id="logout">Log out</button></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <a href="#lunchbox" data-tab="lunchbox">His lunchbox</a>
+      <a href="#dinners" data-tab="dinners">Family dinners</a>
+      <a href="#my-lunches" data-tab="my-lunches">My lunches</a>
+      <a href="#shopping" data-tab="shopping">Shopping list</a>
+      <a href="#ideas" data-tab="ideas">Favourites &amp; ideas</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:22px 0 60px}
+.panel[hidden]{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin-bottom:18px}
+.field{display:grid;gap:4px;font-size:14px;font-weight:700;color:var(--soft)}
+.field input,.field textarea{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink);font-weight:400}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:transparent;color:var(--ink);border-color:var(--line);min-width:56px;padding:0 10px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tog{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:700}
+.tog input{width:22px;height:22px;accent-color:var(--red)}
+.sum{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 20px}
+.sum div{border-radius:14px;padding:10px 16px;background:light-dark(#fff6dc,#2b2414);min-width:130px}
+.sum b{display:block;font-family:Fredoka,sans-serif;font-size:28px;font-weight:600;line-height:1.1}
+.sum small{font-size:13px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px}
+.box{border:3px solid var(--ink);border-radius:22px;padding:14px;background:var(--card);box-shadow:0 6px 0 var(--line)}
+.box header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.box h3{font-size:24px}
+.st{font-weight:800;font-size:14px;border-radius:99px;padding:3px 10px;background:var(--line)}
+.st.ok{background:light-dark(#dff3e3,#173a22);color:var(--ok)}
+.st.warn{background:light-dark(#fde7d9,#3d2213);color:var(--warn)}
+.bento{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bento.kid .cmp[data-g=starch]{grid-column:span 2}.bento.kid .cmp[data-g=extra]{grid-column:span 3}
+.bento.me .cmp[data-g=main]{grid-column:span 3}
+.cmp{display:grid;gap:2px;align-content:start;border:2px dashed var(--line);border-radius:14px;padding:8px 10px;transition:background .25s}
+.cmp span{font-size:13px;font-weight:800;color:var(--soft)}
+.cmp input{border:0;background:transparent;padding:4px 0;min-height:32px;width:100%;color:var(--ink)}
+.cmp input:focus{outline:none}.cmp:focus-within{border-color:var(--ink)}
+.cmp.on{border-style:solid;border-color:transparent;background:var(--g)}
+.cmp.on span{color:var(--ink);opacity:.75}
+.notes{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.notes li.warn{color:var(--warn);font-weight:700}
+.notes li.info{color:var(--soft)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acts button{font-size:15px}
+.src{font-size:14px;color:var(--soft);max-width:70ch;margin-top:26px}
+.src a{color:inherit}
+@media(max-width:600px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.bento.kid .cmp[data-g=starch],.bento.kid .cmp[data-g=extra],.bento.me .cmp[data-g=main]{grid-column:span 2}}
+.pkset{border:2px solid var(--line);border-radius:16px;padding:10px 14px;margin-bottom:18px}
+.pkset summary{cursor:pointer;font-weight:800;min-height:32px}
+.field select{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink)}
+.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--red);color:#fff;font-weight:800;text-decoration:none}
+.menus{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+.menus label{display:grid;gap:4px;font-size:14px;font-weight:800;border-radius:12px;padding:8px;background:var(--g)}
+.menus textarea{min-height:170px;border:0;border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink);font-size:15px}
+.kidmode .tabs,.kidmode .wk,.kidmode #savemsg{display:none}
+.save button.out{background:transparent;border-color:rgba(255,255,255,.55);color:#fff}
+.errs{color:var(--warn);font-weight:700;margin:8px 0 0;padding-left:20px}
+.pk-head h2{font-size:clamp(28px,4vw,40px);margin:0 0 4px}
+.pk-days{margin:14px 0 20px}
+.pk-days button{min-height:52px;font-size:18px;padding:0 16px}
+.pk-row{border-radius:20px;padding:14px;margin-bottom:14px;background:var(--g)}
+.pk-row h3{font-size:22px;margin-bottom:10px}
+.pk-row h3 em{font-style:normal;font-size:16px;margin-left:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+.tile{min-height:64px;border-radius:14px;border:3px solid transparent;background:var(--card);color:var(--ink);font-size:17px;font-weight:700;padding:8px 10px;text-align:left;line-height:1.2}
+.tile[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--card)}
+.tile:disabled{opacity:.45;cursor:not-allowed}
+.tile small{display:block;font-size:13px;font-weight:600;color:var(--soft);margin-top:3px}
+.pk-foot{position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:2px solid var(--line);align-items:center}
+.pk-foot button{min-height:56px;font-size:18px;background:var(--red);border-color:var(--red);color:#fff}
+.pk-foot span{font-weight:800}
+.pk-exit{margin-top:30px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pk-exit input{min-height:44px;width:8em;border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--card)}
+.done{font-family:Fredoka,sans-serif;font-size:26px;padding:24px;border-radius:20px;background:var(--veg)}
+</style>
+<main class="wrap">
+
+<section class="panel" id="p-lunchbox" hidden>
+  <div class="bar">
+    <label class="field">Lunchbox for<input id="kidname" placeholder="Your son's name" autocomplete="off"></label>
+    <div class="field">Packed-lunch days<div class="chips" id="kiddays"></div></div>
+    <label class="tog"><input type="checkbox" id="nutfree"> School is nut-free</label>
+    <label class="field" style="flex:1 1 220px">Won't eat (comma separated)<input id="dislikes" placeholder="e.g. tomatoes, egg" autocomplete="off"></label>
+  </div>
+  <details class="pkset">
+    <summary>His iPad picker: what he can choose and the rules</summary>
+    <div class="bar" style="margin-top:12px">
+      <a class="btnlink" href="#pick">Open his picker</a>
+      <label class="field">Treats per week<select id="treats"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+      <label class="field">Same food at most<select id="maxrep"><option value="1">once a week</option><option value="2">twice a week</option><option value="3">3 times a week</option></select></label>
+    </div>
+    <p class="samp" style="margin:0 0 12px">He has to choose one starchy food, protein, veg, fruit and dairy for every lunchbox before he can move on. He only sees the foods listed below. Anything with nuts is hidden while the nut-free switch is on. The server checks the same rules when he sends his week, so they hold even if someone fiddles with the browser.</p>
+    <div class="menus" id="menus"></div>
+  </details>
+  <div class="sum" id="kidsum"></div>
+  <div class="grid" id="kidcards"></div>
+  <p class="src">The checks follow NHS Healthier Families lunchbox advice: one item each of starchy food, protein, veg, fruit and dairy. Crisps, chocolate and sweets are counted as treats because many school packed-lunch policies limit them. Always check your own school's policy. <a href="https://www.nhs.uk/healthier-families/recipes/healthier-lunchboxes/">NHS lunchbox ideas</a></p>
+</section>
+
+<style>
+.days{list-style:none;margin:0;padding:0;border-top:2px solid var(--line)}
+.days li{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:8px 20px;padding:16px 0;border-bottom:2px solid var(--line)}
+.days h3{font-size:26px;padding-top:6px}
+.days h3 small{display:block;font:600 14px "Nunito Sans",sans-serif;color:var(--soft)}
+.dmain{display:grid;gap:8px}
+.drow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drow input[type=text]{flex:1 1 240px;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-family:Fredoka,sans-serif;font-size:20px}
+.dmain textarea{width:100%;min-height:76px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card)}
+.dmain details summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--soft);min-height:32px}
+@media(max-width:600px){.days li{grid-template-columns:1fr}.days h3{padding:0}}
+.shop{columns:2 280px;gap:32px}
+.shop section{break-inside:avoid;margin-bottom:22px}
+.shop h3{font-size:22px;margin-bottom:6px}
+.shop label{display:flex;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--line)}
+.shop input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.shop label.got span{text-decoration:line-through;color:var(--soft)}
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.fav{border:2px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.fav input,.fav textarea{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);width:100%}
+.fav input{font-family:Fredoka,sans-serif;font-size:19px}
+.combo{font-size:15px;border-radius:16px;padding:12px 14px;background:light-dark(#fff6dc,#2b2414)}
+.combo b{font-family:Fredoka,sans-serif;font-weight:600;font-size:17px}
+h2{font-size:32px;margin:6px 0 14px}
+.empty{color:var(--soft);padding:20px 0}
+</style>
+<section class="panel" id="p-pick" hidden>
+  <div class="pk-head"><h2 id="pk-title"></h2><p id="pk-sub" style="margin:0;color:var(--soft)"></p></div>
+  <div class="chips pk-days" id="pk-days"></div>
+  <div id="pk-body"></div>
+  <ul class="errs" id="pk-errs"></ul>
+  <div class="acts pk-foot" id="pk-foot"></div>
+  <div class="pk-exit"><button class="ghost" id="pk-exit">Grown-ups</button></div>
+</section>
+
+<section class="panel" id="p-dinners" hidden>
+  <div class="bar"><button id="copylast" class="ghost">Fill empty days from last week</button></div>
+  <ul class="days" id="dinlist"></ul>
+</section>
+
+<section class="panel" id="p-my-lunches" hidden>
+  <div class="sum" id="mesum"></div>
+  <div class="grid" id="mecards"></div>
+  <p class="src">Tick "cook extra" on a dinner and the next day's lunch can use the leftovers in one tap.</p>
+</section>
+
+<section class="panel" id="p-shopping" hidden>
+  <div class="bar">
+    <label class="field" style="flex:1 1 260px">Add something else<input id="additem" placeholder="e.g. washing-up liquid" autocomplete="off"></label>
+    <button id="addbtn">Add</button>
+    <button id="copyshop" class="ghost">Copy list</button>
+    <span id="copymsg" class="samp" style="margin:0"></span>
+  </div>
+  <div class="shop" id="shoplist"></div>
+</section>
+
+<section class="panel" id="p-ideas" hidden>
+  <h2>Family favourite dinners</h2>
+  <p class="samp" style="margin:-6px 0 14px">Pick these by name on the dinners tab and their ingredients fill in for the shopping list.</p>
+  <div class="favs" id="favs"></div>
+  <div class="acts"><button id="addfav">Add a favourite</button></div>
+  <h2 style="margin-top:34px">Balanced lunchbox combos</h2>
+  <p class="samp" style="margin:-6px 0 14px">"Suggest a lunchbox" picks from these, skipping anything he won't eat and anything with nuts.</p>
+  <div class="favs" id="combos"></div>
+</section>
+</main>
+<div id="dls" hidden></div>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>

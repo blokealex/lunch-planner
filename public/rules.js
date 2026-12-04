@@ -1,0 +1,91 @@
+// Lunchbox rules shared by the browser and the server.
+// The browser uses them to grey out choices; the server uses them to refuse a week that breaks them.
+
+export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const SCHOOL_DAYS = DAYS.slice(0, 5);
+
+// NHS Healthier Families: one item from each of these five groups.
+export const NEED = ['starch', 'protein', 'veg', 'fruit', 'dairy'];
+export const GROUPS = [...NEED, 'extra'];
+
+export const NUT = /\b(nuts?|peanuts?|almonds?|cashews?|hazelnuts?|walnuts?|pecans?|pistachios?|nutella|satay|praline|marzipan)\b/i;
+export const TREAT = /crisp|chocolate|sweets|biscuit|(?<!rice )cake|cookie|doughnut|brownie|muffin|haribo|flapjack/i;
+
+export const isTreat = v => TREAT.test(v || '');
+export const hasNuts = v => NUT.test(v || '');
+
+const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/** Choices the picker offers for one group, with the nut-free rule applied. */
+export function menuFor(settings, group) {
+  return (settings.menu?.[group] || []).filter(o => String(o).trim() && !(settings.nutFree && hasNuts(o)));
+}
+
+/**
+ * Checks a whole week of picks against the parent's settings.
+ * settings: { kidDays, menu, nutFree, treats, maxRep }
+ * picks: { tue: { starch, protein, veg, fruit, dairy, extra? }, ... }
+ * Returns { ok, errors, clean } where clean holds the menu's own spelling of each choice.
+ */
+export function validatePicks(settings, picks) {
+  const errors = [];
+  const clean = {};
+  const days = settings.kidDays || [];
+  if (!picks || typeof picks !== 'object' || Array.isArray(picks)) return { ok: false, errors: ['No lunches were sent.'], clean };
+
+  for (const d of Object.keys(picks)) if (!days.includes(d)) errors.push(`${d} is not a packed-lunch day.`);
+
+  for (const d of days) {
+    const box = picks[d];
+    if (!box || typeof box !== 'object') { errors.push(`${d}: no lunchbox picked.`); continue; }
+    clean[d] = {};
+    for (const g of GROUPS) {
+      const v = typeof box[g] === 'string' ? box[g].trim() : '';
+      if (!v) {
+        if (g !== 'extra') errors.push(`${d}: pick ${g}.`);
+        continue;
+      }
+      const match = menuFor(settings, g).find(o => same(o, v));
+      if (!match) { errors.push(`${d}: "${v}" is not on the ${g} menu.`); continue; }
+      clean[d][g] = match;
+    }
+  }
+
+  const treats = days.filter(d => isTreat(clean[d]?.extra)).length;
+  if (treats > (settings.treats ?? 1)) errors.push(`Too many treats: ${treats} picked, ${settings.treats ?? 1} allowed.`);
+
+  const maxRep = settings.maxRep ?? 2;
+  for (const g of GROUPS) {
+    const counts = new Map();
+    for (const d of days) {
+      const v = clean[d]?.[g];
+      if (v) counts.set(v.toLowerCase(), (counts.get(v.toLowerCase()) || 0) + 1);
+    }
+    for (const [v, n] of counts) if (n > maxRep) errors.push(`"${v}" is picked ${n} times; the limit is ${maxRep}.`);
+  }
+
+  return { ok: errors.length === 0, errors, clean };
+}
+
+/**
+ * Why a choice is not available on a given day right now ('' when it is).
+ * week: that week's kid boxes, keyed by day.
+ */
+export function blockedReason(settings, week, day, group, option) {
+  const others = (settings.kidDays || []).filter(d => d !== day);
+  const uses = others.filter(d => same(week[d]?.[group], option)).length;
+  if (uses >= (settings.maxRep ?? 2)) return 'Had enough this week';
+  if (group === 'extra' && isTreat(option)) {
+    const used = others.filter(d => isTreat(week[d]?.extra)).length;
+    if (used >= (settings.treats ?? 1)) return settings.treats ? 'Treat already picked' : 'Not this week';
+  }
+  return '';
+}
+
+// Dates are local calendar dates written YYYY-MM-DD; weeks are keyed by their Monday.
+const pad = n => String(n).padStart(2, '0');
+export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+export const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+export const shiftKey = (k, days) => { const d = fromKey(k); d.setDate(d.getDate() + days); return dateKey(d); };
+export const isWeekKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && dateKey(fromKey(k)) === k && fromKey(k).getDay() === 1;

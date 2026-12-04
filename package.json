@@ -1,0 +1,30 @@
+{
+  "name": "lunch-planner",
+  "version": "1.0.0",
+  "description": "Family meal planner with a balanced lunchbox picker for kids",
+  "type": "module",
+  "private": true,
+  "main": "lib/app.js",
+  "exports": {
+    ".": "./lib/app.js",
+    "./store": "./lib/store.js"
+  },
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "add-user": "node --env-file-if-exists=.env scripts/add-user.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-session": "^2.1.0",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

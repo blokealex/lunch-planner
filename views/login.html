@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in · Meal Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16110e);--ink:light-dark(#1f1a16,#f4ece6);--line:light-dark(#e6ddd5,#3a302a);--red:light-dark(#d43a25,#a92f1d);--sun:#ffc93c;--warn:light-dark(#a3420f,#ffb27a)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-rows:auto 1fr;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif}
+.lid{background:var(--red);color:#fff;padding:28px max(5vw,16px) 36px}
+h1{font:600 clamp(32px,5vw,48px)/1.05 Fredoka,sans-serif;margin:0}
+form{width:min(100% - 32px,380px);margin:36px auto;display:grid;gap:14px}
+label{display:grid;gap:4px;font-weight:800;font-size:14px}
+input{font:inherit;font-size:18px;min-height:52px;border:2px solid var(--line);border-radius:14px;padding:8px 14px;background:transparent;color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button{font:800 18px "Nunito Sans",sans-serif;min-height:56px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+#err{color:var(--warn);font-weight:800;min-height:1.5em;margin:0}
+</style>
+</head>
+<body>
+<header class="lid"><h1>Family meal planner</h1></header>
+<form id="f">
+  <label>Name<input id="name" autocomplete="username" autocapitalize="none" required></label>
+  <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+  <button>Log in</button>
+  <p id="err" role="alert"></p>
+</form>
+<script type="module" src="assets/login.js"></script>
+</body>
+</html>
