@@ -149,7 +149,8 @@ function renderLunch() {
   $('#pksum').textContent = `${e.name ? e.name + "'s" : 'Their'} picker: what they can choose and the rules`;
   $('#openpick').textContent = `Open ${e.name ? e.name + "'s" : 'their'} picker`;
   $('#preq').innerHTML = NEED.map(g => `<button data-act="req" data-g="${g}" aria-pressed="${req.includes(g)}">${label(g).replace(/^./, c => c.toUpperCase())}</button>`).join('');
-  $('#pkhelp').textContent = `${who} has to pick ${listWords(req.map(label))} for every lunch before moving on; the rest are optional. They only see the foods listed below${e.nutFree ? ', with anything containing nuts hidden' : ''}. ${e.login ? `They log in as "${e.login}".` : 'Add their login name (as set in LUNCH_USERS) so their picker finds them.'} The server checks the same rules when they send their week.`;
+  const loginNote = e.login ? `They log in as "${e.login}".` : e.name ? `With no login name here, the login "${e.name.trim().toLowerCase()}" opens this picker.` : 'Add their name or login name so their picker can find them.';
+  $('#pkhelp').textContent = `${who} has to pick ${listWords(req.map(label))} for every lunch before moving on; the rest are optional. They only see the foods listed below${e.nutFree ? ', with anything containing nuts hidden' : ''}. ${loginNote} The server checks the same rules when they send their week.`;
   $('#menus').innerHTML = GROUPS.map(g => `<label style="--g:var(--${g})">${g === 'extra' ? 'Extras (treats count)' : BOX.find(k => k[0] === g)[1]}<textarea data-menu="${g}" aria-label="Choices for ${g}">${esc((e.menu[g] || []).join('\n'))}</textarea></label>`).join('')
     + `<div style="display:grid;align-content:end"><button class="ghost" data-act="resetmenu">Reset to the ${e.kind === 'adult' ? 'grown-up' : 'child'} starter menu</button></div>`;
   $('#pdays').innerHTML = SCHOOL_DAYS.map(d => `<button data-act="day" data-d="${d}" aria-pressed="${e.days.includes(d)}">${DN[d].slice(0, 3)}</button>`).join('');
@@ -364,7 +365,7 @@ window.addEventListener('beforeunload', ev => { if (dirty || saving) { save(); e
   if (!s || !s.ok || !s.body.state) {
     setMsg('Could not load');
     $('main').insertAdjacentHTML('afterbegin', `<p class="errs" style="list-style:none;padding:0">${s?.body?.error ? esc(s.body.error) : "The plan couldn't be loaded. Try reloading the page in a minute."}</p>`);
-    if (isPicker()) $('#logout').hidden = false;
+    if (isPicker()) { document.body.classList.add('kidmode'); $('.top h1').textContent = 'Lunch picker'; }
     return;
   }
   state = s.body.state; version = s.body.version;

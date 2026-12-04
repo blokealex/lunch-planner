@@ -109,10 +109,21 @@ test('a parent adds a grown-up with their own menu and rules, and she picks her 
   assert.equal(plan.state.weeks['2026-12-07'].lunch.p1.thu.extra, 'Crisps');
 });
 
+test('a picker is found by name when no login name is set', async () => {
+  const { agent } = await login('alex', 'parentpass');
+  const s = (await agent.get('/api/state')).body;
+  const state = structuredClone(s.state);
+  state.eaters.find(e => e.id === 'p2').login = '';
+  state.eaters.find(e => e.id === 'p2').name = 'Jo';
+  await agent.put('/api/state').set(H).send({ version: s.version, state }).expect(200);
+  const j = await login('jo', 'eaterpass1');
+  assert.equal((await j.agent.get('/api/state').expect(200)).body.state.eaters[0].id, 'p2');
+});
+
 test('a login with no lunches set up gets a clear message', async () => {
   const { agent } = await login('alex', 'parentpass');
   const s = (await agent.get('/api/state')).body;
-  const state = { ...s.state, eaters: s.state.eaters.filter(e => e.login !== 'jo') };
+  const state = { ...s.state, eaters: s.state.eaters.filter(e => e.id !== 'p2') };
   await agent.put('/api/state').set(H).send({ version: s.version, state }).expect(200);
   const j = await login('jo', 'eaterpass1');
   const r = await j.agent.get('/api/state').expect(404);
