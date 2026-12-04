@@ -65,13 +65,13 @@ Every link and request in the pages is relative, so it works at `/lunch` or any 
 
 ### On Netlify (how colcombe.co.uk runs it)
 
-Netlify has no lasting disk, so there the plan lives in Netlify Blobs (`lib/blob-store.js`) and the app runs as a Netlify Function. Logins come from a `LUNCH_USERS` environment variable instead of `users.json`. Make each entry with:
+Netlify has no lasting disk, so there the plan lives in Netlify Blobs (`lib/blob-store.js`) and the app runs as a Netlify Function. Logins come from a `LUNCH_USERS` environment variable instead of `users.json`. Make the whole value with:
 
 ```sh
-npm run hash-user -- alex parent     # prints {"name":"alex","role":"parent","hash":"..."}
+npm run make-users
 ```
 
-Then set `LUNCH_USERS` to a JSON list of those entries, for example `[{...alex...},{...sam...}]`. The function code and `netlify.toml` live in the website repo.
+It asks for each person's name, whether they're a grown-up or a child, and a password, then prints one line. Paste that line, from `[` to `]`, into Netlify as `LUNCH_USERS`. Run it again with everyone to add or change a login, since it replaces the whole list. The function code and `netlify.toml` live in the website repo.
 
 ### Backups
 

@@ -18,7 +18,8 @@
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "add-user": "node --env-file-if-exists=.env scripts/add-user.js",
     "test": "node --test",
-    "hash-user": "node scripts/hash-user.js"
+    "hash-user": "node scripts/hash-user.js",
+    "make-users": "node scripts/make-users.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
