@@ -7,7 +7,8 @@
   "main": "lib/app.js",
   "exports": {
     ".": "./lib/app.js",
-    "./store": "./lib/store.js"
+    "./store": "./lib/store.js",
+    "./blob-store": "./lib/blob-store.js"
   },
   "engines": {
     "node": ">=22.9"
@@ -16,7 +17,8 @@
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "add-user": "node --env-file-if-exists=.env scripts/add-user.js",
-    "test": "node --test"
+    "test": "node --test",
+    "hash-user": "node scripts/hash-user.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -26,5 +28,11 @@
   },
   "devDependencies": {
     "supertest": "^7.0.0"
-  }
+  },
+  "files": [
+    "lib",
+    "public",
+    "views",
+    "scripts"
+  ]
 }

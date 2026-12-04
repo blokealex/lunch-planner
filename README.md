@@ -63,6 +63,16 @@ Every link and request in the pages is relative, so it works at `/lunch` or any 
 
 **If your site is static** (GitHub Pages, Netlify, plain shared hosting), it can't run this. Use a small Node host with a persistent disk, such as Render (with a disk), Fly.io (with a volume) or Railway (with a volume). Then link to it from your site.
 
+### On Netlify (how colcombe.co.uk runs it)
+
+Netlify has no lasting disk, so there the plan lives in Netlify Blobs (`lib/blob-store.js`) and the app runs as a Netlify Function. Logins come from a `LUNCH_USERS` environment variable instead of `users.json`. Make each entry with:
+
+```sh
+npm run hash-user -- alex parent     # prints {"name":"alex","role":"parent","hash":"..."}
+```
+
+Then set `LUNCH_USERS` to a JSON list of those entries, for example `[{...alex...},{...sam...}]`. The function code and `netlify.toml` live in the website repo.
+
 ### Backups
 
 Everything is in `DATA_DIR`: `plan.json` (the plan) and `users.json` (logins, with bcrypt-hashed passwords). Copy that folder to back it up.
