@@ -9,14 +9,14 @@ const PK = { starch: 'Bread, pasta or rice', protein: 'Protein (keeps you full)'
 const MAIN_SUG = ['Leftovers', 'Soup', 'Jacket potato', 'Salad bowl', 'Sandwich', 'Wrap', 'Pasta salad', 'Omelette'];
 const COMBOS = [
   { starch: 'Wholemeal wrap', protein: 'Chicken', veg: 'Pepper strips', fruit: 'Grapes', dairy: 'Cheese cubes' },
-  { starch: 'Pasta salad', protein: 'Tuna & sweetcorn', veg: 'Cherry tomatoes', fruit: 'Satsuma', dairy: 'Fromage frais' },
+  { starch: 'Pasta salad', protein: 'Tuna & sweetcorn', veg: 'Cherry tomatoes', fruit: 'Satsuma', dairy: 'Yoghurt pot' },
   { starch: 'Pitta pocket', protein: 'Hummus', veg: 'Carrot & cucumber sticks', fruit: 'Strawberries', dairy: 'Mini Babybel' },
   { starch: 'Mini bagel', protein: 'Egg mayo', veg: 'Cucumber sticks', fruit: 'Pear', dairy: 'Yoghurt pot', extra: 'Breadsticks' },
   { starch: 'Couscous salad', protein: 'Falafel', veg: 'Cherry tomatoes', fruit: 'Melon chunks', dairy: 'Cheese string' },
   { starch: 'Cold pizza slice', protein: 'Chicken', veg: 'Sugar snap peas', fruit: 'Kiwi', dairy: 'Yoghurt pot' },
   { starch: 'Rice salad', protein: 'Salmon', veg: 'Sweetcorn', fruit: 'Pineapple chunks', dairy: 'Cheese cubes' },
   { starch: 'Oatcakes', protein: 'Turkey slices', veg: 'Celery sticks', fruit: 'Apple slices', dairy: 'Cheese cubes' },
-  { starch: 'Potato salad', protein: 'Hard-boiled egg', veg: 'Beetroot', fruit: 'Banana', dairy: 'Fromage frais' },
+  { starch: 'Potato salad', protein: 'Hard-boiled egg', veg: 'Beetroot', fruit: 'Banana', dairy: 'Cheese cubes' },
   { starch: 'Wholemeal roll', protein: 'Ham', veg: 'Lettuce & cucumber', fruit: 'Blueberries', dairy: 'Greek yoghurt', extra: 'Malt loaf slice' },
   { starch: 'Wholemeal sandwich', protein: 'Three-bean salad', veg: 'Carrot sticks', fruit: 'Peaches in juice', dairy: 'Cheese string', extra: 'Plain popcorn' }
 ];
@@ -84,7 +84,7 @@ function checkMe(b) {
 function card(scope, day, fields, b) {
   b = b || {};
   return `<article class="box" id="c-${scope}-${day}"><header><h3>${DN[day]} <small style="font:600 14px 'Nunito Sans',sans-serif;color:var(--soft)">${short(dateOf(day))}</small></h3><span class="st" id="s-${scope}-${day}"></span></header>
-  <div class="bento ${scope}">${fields.map(([f, l, ph]) => `<label class="cmp${(b[f] || '').trim() ? ' on' : ''}" data-g="${f}" style="--g:var(--${f})"><span>${l}</span><input data-s="${scope}" data-d="${day}" data-f="${f}" list="dl-${f}" value="${esc(b[f])}" placeholder="${esc(ph)}" autocomplete="off"></label>`).join('')}</div>
+  <div class="bento ${scope}">${fields.map(([f, l, ph]) => `<label class="cmp${(b[f] || '').trim() ? ' on' : ''}" data-g="${f}" style="--g:var(--${f})"><span>${l}</span><b class="val${(b[f] || '').trim() ? '' : ' ph'}" aria-hidden="true">${esc((b[f] || '').trim() || ph)}</b><input data-s="${scope}" data-d="${day}" data-f="${f}" list="dl-${f}" value="${esc(b[f])}" placeholder="${esc(ph)}" autocomplete="off"></label>`).join('')}</div>
   <ul class="notes" id="n-${scope}-${day}"></ul>
   <div class="acts">${scope === 'kid' ? `<button data-act="suggest" data-d="${day}">Suggest a lunchbox</button>` : `<button data-act="left" data-d="${day}">Use last night's leftovers</button>`}<button class="ghost" data-act="clear" data-s="${scope}" data-d="${day}">Clear</button></div></article>`;
 }
@@ -92,7 +92,12 @@ function refresh(scope, day) {
   const b = week()[scope][day] || {};
   const r = scope === 'kid' ? checkKid(b) : checkMe(b);
   const c = $(`#c-${scope}-${day}`); if (!c) return;
-  c.querySelectorAll('.cmp').forEach(l => l.classList.toggle('on', !!(b[l.dataset.g] || '').trim()));
+  c.querySelectorAll('.cmp').forEach(l => {
+    const v = (b[l.dataset.g] || '').trim(), val = l.querySelector('.val');
+    l.classList.toggle('on', !!v);
+    val.textContent = v || l.querySelector('input').placeholder;
+    val.classList.toggle('ph', !v);
+  });
   const st = $(`#s-${scope}-${day}`);
   st.className = 'st ' + (!r.any ? '' : r.missing.length ? 'warn' : 'ok');
   st.textContent = !r.any ? 'Empty' : r.missing.length ? 'Missing ' + r.missing.map(label).join(', ') : 'Balanced ✓';
@@ -228,6 +233,11 @@ function route() {
 }
 
 // ---------- events ----------
+// The food boxes show a wrapped label until tapped; put the cursor at the end when the field appears.
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if (t.matches?.('.cmp input')) requestAnimationFrame(() => { const n = t.value.length; try { t.setSelectionRange(n, n); } catch (x) {} });
+});
 document.addEventListener('input', e => {
   const t = e.target, s = t.dataset.s; if (!s || isChild()) return;
   const d = t.dataset.d, f = t.dataset.f, v = t.type === 'checkbox' ? t.checked : t.value;
