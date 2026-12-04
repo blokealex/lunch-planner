@@ -306,7 +306,12 @@ window.addEventListener('beforeunload', e => { if (dirty || saving) { save(); e.
 // ---------- start ----------
 (async () => {
   me = (await api('api/me')).body;
-  const s = await api('api/state');
+  const s = await api('api/state').catch(() => null);
+  if (!s || !s.ok || !s.body.state) {
+    setMsg('Could not load');
+    $('main').insertAdjacentHTML('afterbegin', `<p class="errs" style="list-style:none;padding:0">The plan couldn't be loaded${s?.body?.error ? `: ${esc(s.body.error)}` : ''}. Try reloading the page in a minute.</p>`);
+    return;
+  }
   state = s.body.state; version = s.body.version;
   state.weeks ||= {}; state.favourites ||= []; state.picked ||= {}; state.menu ||= {};
   GROUPS.forEach(g => state.menu[g] ||= []);
