@@ -430,6 +430,67 @@ $('#pk-exit').onclick = () => { if (!canMeals()) logout(); else location.hash = 
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', ev => { if (dirty || saving) { save(); ev.preventDefault(); } });
 
+// ---------- notifications ----------
+// Each browser signs up separately. On iPhone and iPad that only works once the planner has been
+// added to the Home Screen and opened from there.
+let pushInfo = null, swReg = null, nfSub = null;
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+const b64ToBytes = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const deviceLabel = () => (isIOS ? (/iPad/.test(navigator.userAgent) ? 'iPad' : 'iPhone') : /Android/.test(navigator.userAgent) ? 'Android' : /Mac/.test(navigator.platform) ? 'Mac' : /Win/.test(navigator.platform) ? 'Windows' : 'Browser');
+async function drawNotif() {
+  const status = $('#nf-status'), tog = $('#nf-toggle'), help = $('#nf-help'), test = $('#nf-test');
+  const r = await api('api/push').catch(() => null);
+  pushInfo = r?.ok ? r.body : null;
+  $('#nf-picks-row').hidden = !pushInfo?.canHearPicks;
+  $('#nf-picks').checked = !!pushInfo?.prefs?.picks;
+  help.textContent = canMeals() ? '' : "You'll get a reminder when it's time to pick your lunches, if it's switched on for you.";
+  tog.hidden = test.hidden = true;
+  if (!pushInfo?.enabled) { status.textContent = "Notifications aren't set up on this planner yet."; return; }
+  if (!pushSupported()) {
+    status.textContent = isIOS && !standalone() ? 'On iPhone and iPad, notifications only work from the Home Screen.' : "This browser can't show notifications.";
+    if (isIOS) help.textContent = 'Tap the Share button, choose "Add to Home Screen", then open the planner from your Home Screen and come back here.';
+    return;
+  }
+  const reg = swReg || await navigator.serviceWorker.ready;
+  nfSub = await reg.pushManager.getSubscription().catch(() => null);
+  tog.hidden = false;
+  tog.textContent = nfSub ? 'Turn off for this device' : 'Turn on for this device';
+  test.hidden = !nfSub;
+  status.textContent = nfSub ? 'On for this device.' : Notification.permission === 'denied' ? 'Notifications are blocked for this site in your browser or phone settings.' : 'Off for this device.';
+}
+$('#notifbtn').onclick = () => { $('#notif').showModal(); drawNotif(); };
+$('#nf-close').onclick = () => $('#notif').close();
+$('#nf-toggle').onclick = async () => {
+  if (nfSub) {
+    await api('api/push/devices', { method: 'DELETE', body: JSON.stringify({ endpoint: nfSub.endpoint }) }).catch(() => {});
+    await nfSub.unsubscribe().catch(() => {});
+    return drawNotif();
+  }
+  // Ask straight away, while this still counts as the tap (Safari insists).
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return drawNotif();
+  try {
+    const reg = swReg || await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushInfo.publicKey) });
+    const r = await api('api/push/devices', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON(), label: deviceLabel() }) });
+    if (!r.ok) { await sub.unsubscribe(); $('#nf-status').textContent = r.body.error || "Couldn't turn notifications on."; return; }
+    // Planners almost always want to hear about picks; they can untick it.
+    if (pushInfo.canHearPicks && pushInfo.prefs?.picks === undefined) await api('api/push/prefs', { method: 'PATCH', body: JSON.stringify({ picks: true }) });
+  } catch (x) { $('#nf-status').textContent = "Couldn't turn notifications on: " + x.message; return; }
+  drawNotif();
+};
+$('#nf-picks').onchange = async ev => {
+  const r = await api('api/push/prefs', { method: 'PATCH', body: JSON.stringify({ picks: ev.target.checked }) }).catch(() => null);
+  if (!r?.ok) { ev.target.checked = !ev.target.checked; $('#nf-status').textContent = r?.body?.error || 'Could not save that.'; }
+};
+$('#nf-test').onclick = async () => {
+  const r = await api('api/push/test', { method: 'POST' }).catch(() => null);
+  $('#nf-status').textContent = r?.ok ? (r.body.reached ? 'Test sent. It should arrive in a few seconds.' : "Couldn't reach this device. Try turning notifications off and on again.") : 'Could not send a test.';
+};
+
 // ---------- start ----------
 function tidyState() {
   state.weeks ||= {}; state.favourites ||= []; state.picked ||= {}; state.eaters ||= [];
