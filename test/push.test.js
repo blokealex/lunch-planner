@@ -78,7 +78,7 @@ test('nobody hears unless they asked to, and refused picks notify nobody', async
   await h.post('/api/picks').set(H).send({ week: '2026-12-21', picks: huePicks }).expect(200);
   assert.equal(sent.length, 0, 'not opted in to picks');
   await a.patch('/api/push/prefs').set(H).send({ picks: true }).expect(200);
-  await h.post('/api/picks').set(H).send({ week: '2026-12-21', picks: { tue: huePicks.tue } }).expect(422);
+  await h.post('/api/picks').set(H).send({ week: '2026-12-21', picks: { tue: { ...huePicks.tue, protein: 'Peanut butter' } } }).expect(422);
   assert.equal(sent.length, 0, 'refused picks');
 });
 
@@ -128,4 +128,19 @@ test('the Home Screen manifest and service worker are served', async () => {
   assert.equal(m.body.start_url, 'app');
   const w = await request(app).get('/sw.js').expect(200);
   assert.match(w.headers['content-type'], /javascript/);
+});
+
+test('saving day by day: planners hear once, when the week is done', async () => {
+  const a = await login('alex', 'parentpass');
+  await a.post('/api/push/devices').set(H).send({ subscription: sub(1) }).expect(200);
+  await a.patch('/api/push/prefs').set(H).send({ picks: true }).expect(200);
+  const h = await login('huey', 'childpass1');
+  const one = await h.post('/api/picks').set(H).send({ week: '2026-12-21', picks: { tue: huePicks.tue } }).expect(200);
+  assert.equal(one.body.complete, false);
+  await h.post('/api/picks').set(H).send({ week: '2026-12-21', picks: { wed: huePicks.wed } }).expect(200);
+  assert.equal(sent.length, 0, 'not yet');
+  const last = await h.post('/api/picks').set(H).send({ week: '2026-12-21', picks: { thu: huePicks.thu } }).expect(200);
+  assert.equal(last.body.complete, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].payload.title, 'Huey picked their lunches');
 });

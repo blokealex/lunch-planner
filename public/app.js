@@ -106,7 +106,13 @@ function card(scope, day, fields, b, e) {
   return `<article class="box" id="c-${scope}-${day}"><header><h3>${DN[day]} <small style="font:600 14px 'Nunito Sans',sans-serif;color:var(--soft)">${short(dateOf(day))}</small></h3><span class="st" id="s-${scope}-${day}"></span></header>
   <div class="bento ${scope === 'me' ? 'me' : 'kid'}">${fields.map(([f, l, ph]) => `<label class="cmp${(b[f] || '').trim() ? ' on' : ''}" data-g="${f}" style="--g:var(--${f})"><span>${l}${e && !req.includes(f) ? ' (optional)' : ''}</span><b class="val${(b[f] || '').trim() ? '' : ' ph'}" aria-hidden="true">${esc((b[f] || '').trim() || ph)}</b><input data-s="${scope}" data-d="${day}" data-f="${f}" list="dl-${f}" value="${esc(b[f])}" placeholder="${esc(ph)}" autocomplete="off"></label>`).join('')}</div>
   <ul class="notes" id="n-${scope}-${day}"></ul>
-  <div class="acts">${scope === 'lunch' ? `<button data-act="suggest" data-d="${day}">Suggest a lunchbox</button>` : `<button data-act="left" data-d="${day}">Use last night's leftovers</button>`}<button class="ghost" data-act="clear" data-s="${scope}" data-d="${day}">Clear</button></div></article>`;
+  <div class="acts">${scope === 'lunch' ? `<button data-act="suggest" data-d="${day}">Suggest a lunchbox</button>` : `<button data-act="left" data-d="${day}">Use last night's leftovers</button>`}<button class="ghost" data-act="clear" data-s="${scope}" data-d="${day}">Clear</button>${scope === 'lunch' ? `<button class="ghost" data-act="skip" data-d="${day}">No packed lunch</button>` : ''}</div></article>`;
+}
+/** A lunch day marked as not needed this week (a trip, school dinners, a day off). */
+function skippedCard(day) {
+  return `<article class="box skipped" id="c-lunch-${day}"><header><h3>${DN[day]} <small style="font:600 14px 'Nunito Sans',sans-serif;color:var(--soft)">${short(dateOf(day))}</small></h3><span class="st">No packed lunch</span></header>
+  <p class="empty" style="padding:8px 0 4px">No packed lunch needed this day. It's left out of their picker, the shopping list and reminders.</p>
+  <div class="acts"><button class="ghost" data-act="unskip" data-d="${day}">Needs a packed lunch after all</button></div></article>`;
 }
 function refresh(scope, day) {
   const e = E();
@@ -130,7 +136,7 @@ function variety(boxes, days) {
   return set.size;
 }
 function lunchSummary() {
-  const e = E(), boxes = lunchOf(e), days = DAYS.filter(d => e.days.includes(d));
+  const e = E(), boxes = lunchOf(e), days = DAYS.filter(d => e.days.includes(d) && !skipOf(e).includes(d));
   const rs = days.map(d => checkBox(boxes[d], e));
   const bal = rs.filter(r => r.any && !r.missing.length).length;
   const treats = rs.filter(r => r.treat).length;
@@ -185,8 +191,9 @@ function renderLunch() {
     + `<div style="display:grid;align-content:end"><button class="ghost" data-act="resetmenu">Reset to the ${e.kind === 'adult' ? 'grown-up' : 'child'} starter menu</button></div>`;
   $('#pdays').innerHTML = SCHOOL_DAYS.map(d => `<button data-act="day" data-d="${d}" aria-pressed="${e.days.includes(d)}">${DN[d].slice(0, 3)}</button>`).join('');
   const days = DAYS.filter(d => e.days.includes(d)), boxes = lunchOf(e);
-  $('#kidcards').innerHTML = days.length ? days.map(d => card('lunch', d, BOX, boxes[d], e)).join('') : `<p class="empty">Pick which days ${esc(who)} takes a packed lunch.</p>`;
-  days.forEach(d => refresh('lunch', d)); lunchSummary();
+  const skip = skipOf(e);
+  $('#kidcards').innerHTML = days.length ? days.map(d => skip.includes(d) ? skippedCard(d) : card('lunch', d, BOX, boxes[d], e)).join('') : `<p class="empty">Pick which days ${esc(who)} takes a packed lunch.</p>`;
+  days.filter(d => !skip.includes(d)).forEach(d => refresh('lunch', d)); lunchSummary();
 }
 function renderMe() {
   $('#mecards').innerHTML = SCHOOL_DAYS.map(d => card('me', d, ME, week().me[d])).join('');
@@ -204,7 +211,7 @@ function shopItems() {
   const add = (grp, v) => { v = (v || '').trim(); const k = v.toLowerCase(); if (!v || seen.has(k) || /^(water|leftover)/i.test(v)) return; seen.add(k); out[grp].push(v); };
   DAYS.forEach(d => (w.dinners[d]?.ingr || '').split('\n').forEach(v => add('Dinners', v)));
   if (isParent()) {
-    for (const e of state.eaters) e.days.forEach(d => BOX.forEach(([g]) => add('Lunches', w.lunch[e.id]?.[d]?.[g])));
+    for (const e of state.eaters) daysOf(e).forEach(d => BOX.forEach(([g]) => add('Lunches', w.lunch[e.id]?.[d]?.[g])));
     SCHOOL_DAYS.forEach(d => ME.forEach(([g]) => add('Lunches', w.me[d]?.[g])));
   } else (w.lunchItems || []).forEach(v => add('Lunches', v));
   w.more.forEach(v => add('Other', v));
@@ -272,57 +279,78 @@ $('#addlogin').addEventListener('submit', ev => {
 });
 
 // ---------- picker ----------
-let pkWk = null, pkDay = null, pkSent = false;
+// Days are saved one at a time. A day counts as saved when it matches what the server last
+// accepted; the week is done when every remaining (not skipped) lunch day is saved.
+let pkWk = null, pkDay = null;
 const pkWeek = () => pkWk || (pkWk = defaultPkWeek(E()));
-/** This week while any of their lunch days are still to come and they haven't sent it; otherwise next week. */
+const skipOf = (e, k = wk) => week(k).skip?.[e.id] || [];
+const daysOf = (e, k = wk) => e.days.filter(d => !skipOf(e, k).includes(d));
+/** This week while any of their lunch days are still to come and they haven't finished it; otherwise next week. */
 function defaultPkWeek(e) {
-  const today = (new Date().getDay() + 6) % 7, last = Math.max(-1, ...e.days.map(d => DAYS.indexOf(d)));
+  const today = (new Date().getDay() + 6) % 7, last = Math.max(-1, ...daysOf(e, me.thisWeek).map(d => DAYS.indexOf(d)));
   return today <= last && !state.picked?.[me.thisWeek]?.[e.id] ? me.thisWeek : me.nextWeek;
 }
 const pkDone = (b, e) => requiredOf(e).every(g => (b?.[g] || '').trim());
+const boxKey = b => JSON.stringify(GROUPS.map(g => String(b?.[g] || '').trim()));
+let savedBoxes = {}; // { week: { day: box } } as last accepted by the server
+function snapshotSaved(e) { for (const k of [me.thisWeek, me.nextWeek]) savedBoxes[k] = structuredClone(state.weeks?.[k]?.lunch?.[e.id] || {}); }
+const isSaved = (e, k, d) => pkDone(lunchOf(e, k)[d], e) && boxKey(lunchOf(e, k)[d]) === boxKey(savedBoxes[k]?.[d]);
 const draftKey = (e, k = pkWeek()) => `lp-picks-${e.id}-${k}`;
 function keepDraft(e) { try { localStorage.setItem(draftKey(e), JSON.stringify(lunchOf(e, pkWeek()))); } catch (x) {} }
 function loadDrafts(e) {
   for (const k of [me.thisWeek, me.nextWeek]) {
-    try { const d = JSON.parse(localStorage.getItem(draftKey(e, k)) || 'null'); if (d && !state.picked?.[k]?.[e.id]) week(k).lunch[e.id] = d; } catch (x) {}
+    try { const d = JSON.parse(localStorage.getItem(draftKey(e, k)) || 'null'); if (d) week(k).lunch[e.id] = { ...(state.weeks?.[k]?.lunch?.[e.id] || {}), ...d }; } catch (x) {}
   }
 }
 function renderPick() {
-  const e = E(), tk = pkWeek(), boxes = lunchOf(e, tk), days = e.days, req = requiredOf(e);
+  if (!(pkWeek() in savedBoxes)) savedBoxes[pkWeek()] = structuredClone(state.weeks?.[pkWeek()]?.lunch?.[E().id] || {});
+  const e = E(), tk = pkWeek(), boxes = lunchOf(e, tk), req = requiredOf(e), skip = skipOf(e, tk), days = daysOf(e, tk);
   const PK = e.kind === 'adult' ? PK_ADULT : PK_CHILD;
   $('#pk-title').textContent = e.name ? `${e.name}, choose your lunches` : 'Choose your lunches';
   $('#pk-weeks').innerHTML = [[me.thisWeek, 'This week'], [me.nextWeek, 'Next week']].map(([k, l]) => `<button data-act="pkweek" data-w="${k}" aria-pressed="${k === tk}">${l} <small>${short(fromKey(k))}</small></button>`).join('');
-  $('#pk-sub').textContent = `For the week of ${short(fromKey(tk))}. Pick one from each box marked "pick one".`;
+  $('#pk-sub').textContent = `For the week of ${short(fromKey(tk))}. Pick one from each box marked "pick one", then save each day.`;
   $('#pk-exit').textContent = !canMeals() ? 'Log out' : 'Back to the planner';
-  if (!days.length) { $('#pk-days').innerHTML = ''; $('#pk-body').innerHTML = '<p class="empty">No lunch days are set up yet. Ask whoever plans the meals to choose them.</p>'; $('#pk-foot').innerHTML = ''; return; }
-  if (!days.includes(pkDay)) pkDay = days.find(d => !pkDone(boxes[d], e)) || days[0];
-  $('#pk-days').innerHTML = days.map(d => `<button data-act="pkday" data-d="${d}" aria-pressed="${d === pkDay}">${DN[d]}${pkDone(boxes[d], e) ? ' ✓' : ''}</button>`).join('');
-  if (pkSent) { $('#pk-body').innerHTML = `<div class="done">Sent! Your lunches for ${tk === me.thisWeek ? 'this week' : 'next week'} are in the plan.</div>`; $('#pk-foot').innerHTML = ''; $('#pk-errs').innerHTML = ''; return; }
+  if (!e.days.length) { $('#pk-days').innerHTML = ''; $('#pk-body').innerHTML = '<p class="empty">No lunch days are set up yet. Ask whoever plans the meals to choose them.</p>'; $('#pk-foot').innerHTML = ''; return; }
+  $('#pk-days').innerHTML = e.days.map(d => skip.includes(d)
+    ? `<button disabled title="No packed lunch needed">${DN[d]} <small>no lunch</small></button>`
+    : `<button data-act="pkday" data-d="${d}" aria-pressed="${d === pkDay}">${DN[d]}${isSaved(e, tk, d) ? ' ✓' : pkDone(boxes[d], e) ? ' •' : ''}</button>`).join('');
+  if (!days.length) { $('#pk-body').innerHTML = '<div class="done">No packed lunches needed this week!</div>'; $('#pk-foot').innerHTML = ''; return; }
+  const allSaved = days.every(d => isSaved(e, tk, d));
+  if (!days.includes(pkDay)) pkDay = allSaved ? null : days.find(d => !isSaved(e, tk, d)) || days[0];
+  if (allSaved && !pkDay) {
+    $('#pk-body').innerHTML = `<div class="done">All done! Your lunches for ${tk === me.thisWeek ? 'this week' : 'next week'} are in the plan.</div><p class="samp">Tap a day above to change it.</p>`;
+    $('#pk-foot').innerHTML = ''; return;
+  }
   const box = boxes[pkDay] || {};
   $('#pk-body').innerHTML = GROUPS.map(g => {
     const cur = box[g] || '', must = req.includes(g);
-    const opts = menuFor(e, g).map(o => ({ o, on: o === cur, why: o === cur ? '' : blockedReason(e, boxes, pkDay, g, o) }));
+    const opts = menuFor(e, g).map(o => ({ o, on: o === cur, why: o === cur ? '' : blockedReason({ ...e, days }, boxes, pkDay, g, o) }));
     const chosen = opts.some(x => x.on);
     const tiles = (!must ? [`<button class="tile" data-act="pick" data-g="${g}" data-v="" aria-pressed="${!chosen}">No thanks</button>`] : [])
       .concat(opts.map(x => `<button class="tile" data-act="pick" data-g="${g}" data-v="${esc(x.o)}" aria-pressed="${x.on}" ${x.why ? 'disabled' : ''}>${esc(x.o)}${x.why ? `<small>${x.why}</small>` : g === 'extra' && isTreat(x.o) ? '<small>Treat</small>' : ''}</button>`));
     return `<div class="pk-row" style="--g:var(--${g})"><h3>${PK[g]}<em>${must ? (chosen ? '✓ done' : 'pick one') : '(optional)'}</em></h3><div class="tiles">${tiles.join('')}</div></div>`;
   }).join('');
   const n = req.filter(g => (box[g] || '').trim()).length;
-  const next = days.find(d => d !== pkDay && !pkDone(boxes[d], e));
-  const all = days.every(d => pkDone(boxes[d], e));
-  const sendLabel = e.kind === 'adult' ? 'Send my choices' : 'Send to Mum or Dad';
-  $('#pk-foot').innerHTML = `<span>${DN[pkDay]}: ${n} of ${req.length} picked</span>` +
-    (all ? `<button data-act="pksend">${sendLabel}</button>` : n === req.length && next ? `<button data-act="pkday" data-d="${next}">Next: ${DN[next]}</button>` : `<span style="color:var(--soft);font-weight:600">Pick ${req.filter(g => !(box[g] || '').trim()).map(label).join(', ')}</span>`);
+  const next = days.find(d => d !== pkDay && !isSaved(e, tk, d));
+  const saved = isSaved(e, tk, pkDay);
+  $('#pk-foot').innerHTML = `<span>${DN[pkDay]}: ${saved ? 'saved ✓' : `${n} of ${req.length} picked`}</span>` +
+    (!pkDone(box, e) ? `<span style="color:var(--soft);font-weight:600">Pick ${req.filter(g => !(box[g] || '').trim()).map(label).join(', ')}</span>`
+      : !saved ? `<button data-act="pksave">Save ${DN[pkDay]}</button>`
+      : next ? `<button data-act="pkday" data-d="${next}">Next: ${DN[next]}</button>`
+      : `<button data-act="pkdone">Finished</button>`);
 }
-async function sendPicks() {
-  const e = E(), tk = pkWeek(), boxes = lunchOf(e, tk), picks = Object.fromEntries(e.days.map(d => [d, boxes[d] || {}]));
-  $('#pk-foot').innerHTML = '<span>Sending…</span>';
-  const r = await api('api/picks', { method: 'POST', body: JSON.stringify({ week: tk, picks, eater: e.id }) }).catch(() => null);
+async function saveDay() {
+  const e = E(), tk = pkWeek(), d = pkDay, box = lunchOf(e, tk)[d] || {};
+  $('#pk-foot').innerHTML = '<span>Saving…</span>';
+  const r = await api('api/picks', { method: 'POST', body: JSON.stringify({ week: tk, picks: { [d]: box }, eater: e.id }) }).catch(() => null);
   if (!r) { $('#pk-errs').innerHTML = '<li>No connection. Try again in a moment.</li>'; renderPick(); return; }
-  if (!r.ok) { $('#pk-errs').innerHTML = (r.body.errors || [r.body.error || 'Could not send']).map(x => `<li>${esc(x)}</li>`).join(''); renderPick(); return; }
-  try { localStorage.removeItem(draftKey(e)); } catch (x) {}
-  version = r.body.version; ((state.picked ||= {})[tk] ||= {})[e.id] = new Date().toISOString();
-  pkSent = true; renderPick();
+  if (!r.ok) { $('#pk-errs').innerHTML = (r.body.errors || [r.body.error || 'Could not save']).map(x => `<li>${esc(x)}</li>`).join(''); renderPick(); return; }
+  (savedBoxes[tk] ||= {})[d] = structuredClone(box);
+  version = r.body.version;
+  if (r.body.complete) { ((state.picked ||= {})[tk] ||= {})[e.id] = new Date().toISOString(); try { localStorage.removeItem(draftKey(e)); } catch (x) {} }
+  const next = daysOf(e, tk).find(x => !isSaved(e, tk, x));
+  pkDay = next || null;
+  renderPick(); scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // ---------- routing ----------
@@ -343,7 +371,6 @@ function route() {
   const h = location.hash.slice(1);
   const ok = allowedTabs();
   tab = ok.includes(h) ? h : ok[0];
-  if (tab !== 'pick') pkSent = false;
   render();
 }
 
@@ -372,7 +399,7 @@ document.addEventListener('input', ev => {
     }
   }
 });
-const recheck = () => { E().days.forEach(d => refresh('lunch', d)); lunchSummary(); };
+const recheck = () => { daysOf(E()).forEach(d => refresh('lunch', d)); lunchSummary(); };
 $('#pname').addEventListener('input', ev => { E().name = ev.target.value.trim(); markDirty(); const b = $(`#people [data-id="${CSS.escape(E().id)}"]`); if (b) b.textContent = E().name || 'New person'; });
 $('#pname').addEventListener('change', () => renderLunch());
 $('#plogin').addEventListener('input', ev => { E().login = ev.target.value.trim().toLowerCase(); markDirty(); });
@@ -402,14 +429,20 @@ document.addEventListener('click', ev => {
   const a = b.dataset.act, d = b.dataset.d;
   if (a === 'pick') { const e = E(), box = (lunchOf(e, pkWeek())[pkDay] ||= {}), g = b.dataset.g; box[g] = box[g] === b.dataset.v && !requiredOf(e).includes(g) ? '' : b.dataset.v; $('#pk-errs').innerHTML = ''; keepDraft(e); renderPick(); return; }
   if (a === 'pkday') { pkDay = d; renderPick(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  if (a === 'pkweek') { pkWk = b.dataset.w; pkDay = null; pkSent = false; $('#pk-errs').innerHTML = ''; renderPick(); return; }
-  if (a === 'pksend') { sendPicks(); return; }
+  if (a === 'pkweek') { pkWk = b.dataset.w; pkDay = null; $('#pk-errs').innerHTML = ''; renderPick(); return; }
+  if (a === 'pksave') { saveDay(); return; }
+  if (a === 'pkdone') { pkDay = null; renderPick(); return; }
   if (a === 'lpw') { const i = $('#pw-' + CSS.escape(b.dataset.n)); const n = b.dataset.n; if (!i.value) { i.focus(); return; } loginCall(`api/logins/${encodeURIComponent(n)}`, 'PATCH', { password: i.value }, () => `New password set for ${n}. They've been logged out everywhere else.`); return; }
   if (a === 'lout') { const n = b.dataset.n; if (!confirm(`Log ${n} out on every device?`)) return; loginCall(`api/logins/${encodeURIComponent(n)}`, 'PATCH', { signOut: true }, () => `${n} has been logged out everywhere${n === loginData.you ? ' else' : ''}.`); return; }
   if (a === 'ldel') { const n = b.dataset.n; if (!confirm(`Remove the login ${n}?`)) return; loginCall(`api/logins/${encodeURIComponent(n)}`, 'DELETE', null, body => body.stillWorks ? `Removed ${n} from here and logged them out. They're also in the Netlify setting, so that password still works until you take them out of LUNCH_USERS.` : `Removed ${n}.`); return; }
   if (!isParent() && !(canMeals() && ['fav', 'delfav', 'got'].includes(a))) return;
   const w = week(), e = E();
-  if (a === 'person') { sel = b.dataset.id; pkWk = null; renderLunch(); renderDatalists(); }
+  if (a === 'person') { sel = b.dataset.id; pkWk = null; pkDay = null; savedBoxes = {}; renderLunch(); renderDatalists(); }
+  else if (a === 'skip' || a === 'unskip') {
+    const sk = ((w.skip ||= {})[e.id] ||= []);
+    w.skip[e.id] = a === 'skip' ? DAYS.filter(x => x === d || sk.includes(x)) : sk.filter(x => x !== d);
+    markDirty(); renderLunch();
+  }
   else if (a === 'kind') { e.kind = b.dataset.k; markDirty(); renderLunch(); }
   else if (a === 'req') { const s = new Set(requiredOf(e)); s.has(b.dataset.g) ? s.delete(b.dataset.g) : s.add(b.dataset.g); if (!s.size) return; e.required = NEED.filter(g => s.has(g)); markDirty(); renderLunch(); }
   else if (a === 'resetmenu') { if (!confirm(`Replace ${nameOf(e)}'s menu with the ${e.kind === 'adult' ? 'grown-up' : 'child'} starter list?`)) return; e.menu = structuredClone(e.kind === 'adult' ? ADULT_SUGGESTIONS : SUGGESTIONS); markDirty(); renderLunch(); renderDatalists(); }
@@ -528,7 +561,7 @@ function tidyState() {
   }
   state = s.body.state; version = s.body.version;
   tidyState();
-  if (isPicker() && E()) loadDrafts(E());
+  if (isPicker() && E()) { snapshotSaved(E()); loadDrafts(E()); }
   setMsg('All changes saved');
   route();
 })();

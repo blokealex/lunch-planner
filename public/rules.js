@@ -24,22 +24,24 @@ export function menuFor(settings, group) {
 }
 
 /**
- * Checks a whole week of picks against the parent's settings.
+ * Checks picks for one or more days of a week against the person's settings.
  * settings: one lunch eater: { days, menu, nutFree, treats, maxRep, required }
  *   required: the groups that must be picked every day (defaults to all five NHS groups)
- * picks: { tue: { starch, protein, veg, fruit, dairy, extra? }, ... }
+ * picks: { tue: { starch, protein, veg, fruit, dairy, extra? }, ... }: any of their lunch days,
+ *   so a week can be saved a day at a time.
+ * opts.skip: days with no packed lunch this week. opts.existing: boxes already saved this week,
+ *   which count towards the treat and repeat limits.
  * Returns { ok, errors, clean } where clean holds the menu's own spelling of each choice.
  */
-export function validatePicks(settings, picks) {
+export function validatePicks(settings, picks, { skip = [], existing = {} } = {}) {
   const errors = [];
   const clean = {};
-  const days = settings.days || [];
+  const days = activeDays(settings, skip);
   const required = requiredOf(settings);
-  if (!picks || typeof picks !== 'object' || Array.isArray(picks)) return { ok: false, errors: ['No lunches were sent.'], clean };
+  if (!picks || typeof picks !== 'object' || Array.isArray(picks) || !Object.keys(picks).length) return { ok: false, errors: ['No lunches were sent.'], clean };
 
-  for (const d of Object.keys(picks)) if (!days.includes(d)) errors.push(`${d} is not a packed-lunch day.`);
-
-  for (const d of days) {
+  for (const d of Object.keys(picks)) {
+    if (!days.includes(d)) { errors.push(skip.includes(d) ? `${d}: no packed lunch is needed that day.` : `${d} is not a packed-lunch day.`); continue; }
     const box = picks[d];
     if (!box || typeof box !== 'object') { errors.push(`${d}: no lunchbox picked.`); continue; }
     clean[d] = {};
@@ -55,20 +57,31 @@ export function validatePicks(settings, picks) {
     }
   }
 
-  const treats = days.filter(d => isTreat(clean[d]?.extra)).length;
+  // Limits count the whole week: what's being saved now, plus days saved before.
+  const week = Object.fromEntries(days.map(d => [d, clean[d] || existing[d] || {}]));
+  const treats = days.filter(d => isTreat(week[d].extra)).length;
   if (treats > (settings.treats ?? 1)) errors.push(`Too many treats: ${treats} picked, ${settings.treats ?? 1} allowed.`);
 
   const maxRep = settings.maxRep ?? 2;
   for (const g of GROUPS) {
     const counts = new Map();
     for (const d of days) {
-      const v = clean[d]?.[g];
+      const v = week[d][g];
       if (v) counts.set(v.toLowerCase(), (counts.get(v.toLowerCase()) || 0) + 1);
     }
     for (const [v, n] of counts) if (n > maxRep) errors.push(`"${v}" is picked ${n} times; the limit is ${maxRep}.`);
   }
 
   return { ok: errors.length === 0, errors, clean };
+}
+
+/** Their lunch days this week, leaving out days with no packed lunch. */
+export const activeDays = (settings, skip = []) => (settings.days || []).filter(d => !skip.includes(d));
+
+/** True when every remaining lunch day this week has all the required groups. */
+export function weekComplete(settings, boxes = {}, skip = []) {
+  const required = requiredOf(settings);
+  return activeDays(settings, skip).every(d => required.every(g => String(boxes[d]?.[g] || '').trim()));
 }
 
 /**

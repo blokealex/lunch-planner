@@ -44,7 +44,11 @@ API (all JSON; every change needs the header `X-Requested-With: fetch`):
 - `GET /api/push`, `POST/DELETE /api/push/devices`, `PATCH /api/push/prefs`, `POST /api/push/test`: notifications
 - `GET /api/state`: the whole plan for grown-ups; for kids, only what the picker needs
 - `PUT /api/state` (grown-ups): `{ version, state }`. Returns 409 with the latest plan if someone else saved first.
-- `POST /api/picks`: `{ week, picks }`. Pickers can send this week or next week. Rule breaks come back as 422 with a list of `errors`.
+- `POST /api/picks`: `{ week, picks }`. `picks` can be one day or several, so a week can be saved a day at a time; the reply says whether the week is now `complete`. Pickers can send this week or next week. Rule breaks come back as 422 with a list of `errors`.
+
+## Skipping a day
+
+On the Lunchboxes tab, each day's card has a **No packed lunch** button, for a trip, an inset day or school dinners that day. The day shows as "no lunch" in that person's picker. It's left off the shopping list, and doesn't count towards the week being picked or towards reminders. Only grown-ups who run the planner can skip days.
 
 ## Notifications and reminders
 
