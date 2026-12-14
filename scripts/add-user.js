@@ -20,7 +20,7 @@ function askHidden(question) {
 }
 
 const password = await askHidden('Password: ');
-if (password.length < 8) { console.error('Use at least 8 characters.'); process.exit(1); }
+if (password.length < 10) { console.error('Use at least 10 characters.'); process.exit(1); }
 if (password !== await askHidden('Again: ')) { console.error('Passwords did not match.'); process.exit(1); }
 
 const store = createStore(path.resolve(process.env.DATA_DIR || 'data'));

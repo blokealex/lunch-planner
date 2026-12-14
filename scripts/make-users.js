@@ -23,7 +23,7 @@ for (;;) {
   const role = r.startsWith('c') ? 'child' : r.startsWith('e') ? 'eater' : r.startsWith('p') || r.startsWith('g') ? 'parent' : null;
   if (!role) { console.log('  Type p, e or c.\n'); continue; }
   const pw = await ask('Password (nothing shows as you type): ', true);
-  if (pw.length < 8) { console.log('  Use at least 8 characters. Try this person again.\n'); continue; }
+  if (pw.length < 10) { console.log('  Use at least 10 characters. Try this person again.\n'); continue; }
   if (pw !== await ask('Again: ', true)) { console.log('  The passwords did not match. Try this person again.\n'); continue; }
   users.push({ name, role, hash: await bcrypt.hash(pw, 12) });
   console.log(`  Added ${name} (${role}).\n`);

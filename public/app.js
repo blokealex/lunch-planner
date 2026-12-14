@@ -198,6 +198,44 @@ function suggest(e, day) {
   return box;
 }
 
+// ---------- logins ----------
+const ROLE_LABEL = { parent: 'Plan the meals', eater: 'Pick own lunches (grown-up)', child: 'Pick own lunches (child)' };
+let loginData = null;
+function loginMsg(text, ok = true) { const m = $('#lmsg'); m.textContent = text; m.className = 'lmsg ' + (ok ? 'ok' : 'bad'); }
+async function renderLogins() {
+  $('#nl-help').textContent = `Passwords need at least ${me.minPassword || 10} characters. After adding someone who picks their own lunches, add them on the Lunchboxes tab too.`;
+  const r = await api('api/logins').catch(() => null);
+  if (!r?.ok) { loginMsg(r?.body?.error || 'Could not load the logins.', false); return; }
+  loginData = r.body;
+  drawLogins();
+}
+function drawLogins() {
+  const you = loginData.you;
+  $('#loginrows').innerHTML = loginData.logins.map(l => {
+    const self = l.name === you, n = esc(l.name);
+    const where = l.inApp && l.inSetting ? 'Set here, and in the Netlify setting' : l.inApp ? 'Set here' : 'Netlify setting';
+    return `<tr><td>${n}${self ? ' <small style="font:600 14px \'Nunito Sans\',sans-serif;color:var(--soft)">(you)</small>' : ''}</td>
+      <td><select data-act="lrole" data-n="${n}" aria-label="What ${n} can do" ${self ? 'disabled' : ''}>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${k === l.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td><div class="lacts"><input type="password" id="pw-${n}" placeholder="New password" autocomplete="new-password" aria-label="New password for ${n}"><button class="ghost" data-act="lpw" data-n="${n}">Set</button></div><div class="where">${where}</div></td>
+      <td><div class="lacts"><button class="ghost" data-act="lout" data-n="${n}">Log out everywhere</button>${self ? '' : `<button class="ghost" data-act="ldel" data-n="${n}">Remove</button>`}</div></td></tr>`;
+  }).join('');
+}
+async function loginCall(url, method, body, done) {
+  const r = await api(url, { method, body: body ? JSON.stringify(body) : undefined }).catch(() => null);
+  if (!r) { loginMsg('No connection. Try again.', false); return; }
+  if (!r.ok) { loginMsg(r.body.error || 'That didn\'t work.', false); drawLogins(); return; }
+  loginData.logins = r.body.logins; drawLogins(); loginMsg(done(r.body));
+}
+document.addEventListener('change', ev => {
+  const t = ev.target; if (t.dataset?.act !== 'lrole') return;
+  loginCall(`api/logins/${encodeURIComponent(t.dataset.n)}`, 'PATCH', { role: t.value }, () => `${t.dataset.n} can now: ${ROLE_LABEL[t.value].toLowerCase()}.`);
+});
+$('#addlogin').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const name = $('#nl-name').value.trim().toLowerCase(), role = $('#nl-role').value, password = $('#nl-pw').value;
+  loginCall('api/logins', 'POST', { name, role, password }, () => { $('#nl-name').value = ''; $('#nl-pw').value = ''; return `Added ${name}.${role !== 'parent' ? ' Now add them on the Lunchboxes tab so their picker finds their lunches.' : ''}`; });
+});
+
 // ---------- picker ----------
 let pkWk = null, pkDay = null, pkSent = false;
 const pkWeek = () => pkWk || (pkWk = defaultPkWeek(E()));
@@ -253,7 +291,7 @@ async function sendPicks() {
 }
 
 // ---------- routing ----------
-const TABS = ['lunchbox', 'dinners', 'my-lunches', 'shopping', 'ideas', 'pick'];
+const TABS = ['lunchbox', 'dinners', 'my-lunches', 'shopping', 'ideas', 'logins', 'pick'];
 let tab = 'lunchbox';
 function render() {
   const end = fromKey(shiftKey(wk, 6));
@@ -262,7 +300,7 @@ function render() {
   document.body.classList.toggle('kidmode', tab === 'pick');
   $('.top h1').textContent = tab === 'pick' ? 'Lunch picker' : 'Family meal planner';
   renderDatalists();
-  ({ lunchbox: renderLunch, dinners: renderDinners, 'my-lunches': renderMe, shopping: renderShop, ideas: renderIdeas, pick: renderPick })[tab]();
+  ({ lunchbox: renderLunch, dinners: renderDinners, 'my-lunches': renderMe, shopping: renderShop, ideas: renderIdeas, logins: renderLogins, pick: renderPick })[tab]();
 }
 function route() {
   const h = location.hash.slice(1);
@@ -323,6 +361,9 @@ document.addEventListener('click', ev => {
   if (a === 'pkday') { pkDay = d; renderPick(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (a === 'pkweek') { pkWk = b.dataset.w; pkDay = null; pkSent = false; $('#pk-errs').innerHTML = ''; renderPick(); return; }
   if (a === 'pksend') { sendPicks(); return; }
+  if (a === 'lpw') { const i = $('#pw-' + CSS.escape(b.dataset.n)); const n = b.dataset.n; if (!i.value) { i.focus(); return; } loginCall(`api/logins/${encodeURIComponent(n)}`, 'PATCH', { password: i.value }, () => `New password set for ${n}. They've been logged out everywhere else.`); return; }
+  if (a === 'lout') { const n = b.dataset.n; if (!confirm(`Log ${n} out on every device?`)) return; loginCall(`api/logins/${encodeURIComponent(n)}`, 'PATCH', { signOut: true }, () => `${n} has been logged out everywhere${n === loginData.you ? ' else' : ''}.`); return; }
+  if (a === 'ldel') { const n = b.dataset.n; if (!confirm(`Remove the login ${n}?`)) return; loginCall(`api/logins/${encodeURIComponent(n)}`, 'DELETE', null, body => body.stillWorks ? `Removed ${n} from here and logged them out. They're also in the Netlify setting, so that password still works until you take them out of LUNCH_USERS.` : `Removed ${n}.`); return; }
   if (isPicker()) return;
   const w = week(), e = E();
   if (a === 'person') { sel = b.dataset.id; pkWk = null; renderLunch(); renderDatalists(); }

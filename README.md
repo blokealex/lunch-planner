@@ -3,7 +3,7 @@
 A family meal planner with a lunchbox picker for kids.
 
 - **Grown-ups** plan the week's dinners, their own lunches and the kids' packed lunches, and get a shopping list built from all of it.
-- **Anyone who takes a packed lunch** (a child, or a grown-up who eats lunches but doesn't plan them) gets their own picker for next week. Each person has their own menu of approved foods, lunch days, won't-eat list and nut rule. They also have their own list of food groups they must pick every day: for a child, all five NHS groups (starchy food, protein, veg, fruit and dairy). Treats and repeats are capped by limits the grown-ups set. The server checks every rule again when a week is sent, so the limits hold even if someone tinkers with the browser.
+- **Anyone who takes a packed lunch** (a child, or a grown-up who eats lunches but doesn't plan them) gets their own picker for this week or next. Each person has their own menu of approved foods, lunch days, won't-eat list and nut rule. They also have their own list of food groups they must pick every day: for a child, all five NHS groups (starchy food, protein, veg, fruit and dairy). Treats and repeats are capped by limits the grown-ups set. The server checks every rule again when a week is sent, so the limits hold even if someone tinkers with the browser.
 
 Everyone logs in. Nothing is public.
 
@@ -20,7 +20,7 @@ npm run add-user -- sam child
 npm start                     # http://localhost:3000
 ```
 
-Run `npm run add-user` again with an existing name to change that person's password or role. `npm test` runs the tests.
+Once you're in, grown-ups who plan can add more logins, set passwords and log people out on the planner's **Logins** tab, with no restart or redeploy. Logins made with `add-user` (or `LUNCH_USERS` on Netlify) keep working as a fallback, so a forgotten password set in the app is never a lockout. Run `npm run add-user` again with an existing name to change that fallback password or role. `npm test` runs the tests.
 
 Then, on the planner's Lunchboxes tab, add each lunch eater and put their login name under "Their picker". That's how their picker finds them.
 
@@ -38,10 +38,18 @@ Then, on the planner's Lunchboxes tab, add each lunch eater and put their login 
 API (all JSON; every change needs the header `X-Requested-With: fetch`):
 
 - `POST /login`, `POST /logout`
-- `GET /api/me`: name, role and next week's Monday
+- `GET /api/me`: name, role, and this and next week's Mondays
+- `GET/POST /api/logins`, `PATCH/DELETE /api/logins/:name` (grown-ups who plan): manage logins
 - `GET /api/state`: the whole plan for grown-ups; for kids, only what the picker needs
 - `PUT /api/state` (grown-ups): `{ version, state }`. Returns 409 with the latest plan if someone else saved first.
-- `POST /api/picks`: `{ week, picks }`. Kids can only send next week. Rule breaks come back as 422 with a list of `errors`.
+- `POST /api/picks`: `{ week, picks }`. Pickers can send this week or next week. Rule breaks come back as 422 with a list of `errors`.
+
+## Security notes
+
+- Passwords are stored only as bcrypt hashes, and new passwords need at least 10 characters.
+- Failed logins are counted in the shared store (per login name and per address), so the limit holds even when several copies of the app run at once: 10 failures for one name, or 30 from one address, in 15 minutes.
+- Sessions are signed, HTTP-only, SameSite=Strict cookies. Every request re-checks the login, so removing someone, changing their role, setting their password or "Log out everywhere" takes effect at once.
+- Every change needs the header `X-Requested-With: fetch`, so other sites can't post to it.
 
 ## Hosting it on your own site
 

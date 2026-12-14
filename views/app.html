@@ -55,6 +55,7 @@ button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
       <a href="#my-lunches" data-tab="my-lunches">My lunches</a>
       <a href="#shopping" data-tab="shopping">Shopping list</a>
       <a href="#ideas" data-tab="ideas">Favourites &amp; ideas</a>
+      <a href="#logins" data-tab="logins">Logins</a>
     </nav>
   </div>
 </header>
@@ -219,6 +220,35 @@ h2{font-size:32px;margin:6px 0 14px}
     <span id="copymsg" class="samp" style="margin:0"></span>
   </div>
   <div class="shop" id="shoplist"></div>
+</section>
+
+<style>
+.logins{width:100%;border-collapse:collapse;margin-bottom:24px}
+.logins th{text-align:left;font-size:14px;color:var(--soft);font-weight:800;padding:8px 10px 8px 0;border-bottom:2px solid var(--line)}
+.logins td{padding:12px 10px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.logins td:first-child{font-family:Fredoka,sans-serif;font-size:20px}
+.logins select,.logins input,.addlogin input,.addlogin select{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink)}
+.lacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lacts input{width:13em}
+.where{font-size:14px;color:var(--soft)}
+.lmsg{font-weight:700;min-height:1.5em;margin:0 0 12px}
+.lmsg.ok{color:var(--ok)}.lmsg.bad{color:var(--warn)}
+.addlogin{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border:2px solid var(--line);border-radius:16px;padding:14px}
+@media(max-width:600px){.logins thead{display:none}.logins tr{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.logins td{border:0;padding:0}.lacts input{width:100%}}
+</style>
+<section class="panel" id="p-logins" hidden>
+  <h2>Logins</h2>
+  <p class="samp" style="margin:-6px 0 16px;max-width:70ch">Add people, set passwords and log people out, with no redeploy. Setting a password or choosing "Log out everywhere" signs that person out on every device. Logins listed as "Netlify setting" also come from LUNCH_USERS, and their old password keeps working as a way back in.</p>
+  <p class="lmsg" id="lmsg" role="status"></p>
+  <table class="logins stack"><thead><tr><th>Login</th><th>Can</th><th>Password</th><th></th></tr></thead><tbody id="loginrows"></tbody></table>
+  <h3 style="font-size:22px;margin:0 0 10px">Add a login</h3>
+  <form class="addlogin" id="addlogin">
+    <label class="field">Login name<input id="nl-name" autocomplete="off" autocapitalize="none" required></label>
+    <label class="field">Can<select id="nl-role"><option value="eater">Pick their own lunches (grown-up)</option><option value="child">Pick their own lunches (child)</option><option value="parent">Plan the meals</option></select></label>
+    <label class="field">Password<input id="nl-pw" type="password" autocomplete="new-password" required></label>
+    <button>Add login</button>
+  </form>
+  <p class="samp" id="nl-help" style="margin-top:10px"></p>
 </section>
 
 <section class="panel" id="p-ideas" hidden>
