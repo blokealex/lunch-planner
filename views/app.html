@@ -167,6 +167,11 @@ main{padding:22px 0 60px}
     <div class="bar" id="premind" style="margin-bottom:12px"></div>
     <p class="samp" style="margin:0 0 12px" id="pkhelp"></p>
     <div class="menus" id="menus"></div>
+    <details class="pkset" style="margin:14px 0 0">
+      <summary>Shopping: what to buy for each food</summary>
+      <p class="samp" style="margin:8px 0">For the shopping list, separated by commas. Shared by everyone's menus. Amounts work too, e.g. "2 pitta breads".</p>
+      <div class="iilist" id="itemingr"></div>
+    </details>
     <div class="acts"><button class="ghost" id="delperson">Remove this person</button></div>
   </details>
   <div class="sum" id="kidsum"></div>
@@ -188,9 +193,15 @@ main{padding:22px 0 60px}
 .shop{columns:2 280px;gap:32px}
 .shop section{break-inside:avoid;margin-bottom:22px}
 .shop h3{font-size:22px;margin-bottom:6px}
-.shop label{display:flex;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--line)}
+.srow{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.shop label{display:flex;gap:10px;align-items:center;min-height:40px;flex:1}
 .shop input{width:22px;height:22px;accent-color:var(--red);flex:none}
-.shop label.got span{text-decoration:line-through;color:var(--soft)}
+.shop label small{color:var(--soft);font-weight:600;margin-left:4px;white-space:nowrap}
+.srow.got span{text-decoration:line-through;color:var(--soft)}
+.sect{font-size:13px;border:0;background:transparent;color:var(--soft);max-width:10.5em;min-height:36px;cursor:pointer}
+.iilist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px 18px}
+.ii{display:grid;grid-template-columns:9em minmax(0,1fr);gap:8px;align-items:center;font-size:14px;font-weight:700}
+.ii input{min-height:38px;border:2px solid var(--line);border-radius:10px;padding:4px 8px;background:var(--card);color:var(--ink);font-weight:400;font-size:15px}
 .favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
 .fav{border:2px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
 .fav input,.fav textarea{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);width:100%}
@@ -229,6 +240,11 @@ h2{font-size:32px;margin:6px 0 14px}
     <span id="copymsg" class="samp" style="margin:0"></span>
   </div>
   <div class="shop" id="shoplist"></div>
+  <details class="pkset" style="margin-top:20px">
+    <summary>Cupboard staples</summary>
+    <p class="samp" style="margin:8px 0">Things you usually have in. They go under "Check you have" instead of the main list. One per line.</p>
+    <textarea id="staples" rows="8" style="width:100%;max-width:420px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink)"></textarea>
+  </details>
 </section>
 
 <style>

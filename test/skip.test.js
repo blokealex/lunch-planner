@@ -69,7 +69,7 @@ test('grown-ups save skipped days with the plan, and they\'re checked', async ()
 test('skipped days leave the shopping list, and a fully skipped week gets no reminder', () => {
   const huey = newEater({ id: 'p1', name: 'Huey', login: 'huey', days: ['tue', 'wed'] });
   const state = { eaters: [huey], picked: {}, weeks: { [W]: { skip: { p1: ['wed'] }, lunch: { p1: { tue: { starch: 'Bagel' }, wed: { starch: 'Wrap' } } } } } };
-  assert.deepEqual(lunchShopping(state, W), ['Bagel']);
+  assert.deepEqual(lunchShopping(state, W), ['Bagels'], 'Bagel is bought as bagels; Wednesday skipped');
   const sunday = new Date('2026-12-20T17:05:00Z');
   assert.equal(dueReminders(state, {}, sunday).length, 1);
   state.weeks[W].skip.p1 = ['tue', 'wed'];

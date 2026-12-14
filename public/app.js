@@ -1,5 +1,6 @@
 import { DAYS, SCHOOL_DAYS, NEED, GROUPS, NUT, isTreat, menuFor, blockedReason, requiredOf, dateKey, fromKey, mondayOf, shiftKey } from './rules.js';
 import { newEater, SUGGESTIONS, ADULT_SUGGESTIONS } from './defaults.js';
+import { buildShopping, lunchLines, ingredientsFor, SECTIONS, DEFAULT_STAPLES, DEFAULT_ITEM_INGREDIENTS } from './shopping.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,7 +65,7 @@ async function save() {
   // Planners save the whole plan; someone who only plans meals saves just dinners, the shopping list and favourites.
   const r = isParent()
     ? await api('api/state', { method: 'PUT', body: JSON.stringify({ version, state }) }).catch(() => null)
-    : await api('api/meals', { method: 'PATCH', body: JSON.stringify({ version, favourites: state.favourites, weeks: Object.fromEntries(Object.entries(state.weeks).map(([k, w]) => [k, { dinners: w.dinners || {}, got: w.got || [], more: w.more || [] }])) }) }).catch(() => null);
+    : await api('api/meals', { method: 'PATCH', body: JSON.stringify({ version, favourites: state.favourites, sections: state.sections || {}, ...(state.staples ? { staples: state.staples } : {}), weeks: Object.fromEntries(Object.entries(state.weeks).map(([k, w]) => [k, { dinners: w.dinners || {}, got: w.got || [], more: w.more || [] }])) }) }).catch(() => null);
   saving = false;
   if (!r) { dirty = true; setMsg('Offline: not saved yet'); saveTimer = setTimeout(save, 5000); return; }
   if (r.ok) { version = r.body.version; setMsg(dirty ? 'Saving…' : 'All changes saved'); return; }
@@ -189,6 +190,8 @@ function renderLunch() {
   $('#pkhelp').textContent = `${who} has to pick ${listWords(req.map(label))} for every lunch before moving on; the rest are optional. They only see the foods listed below${e.nutFree ? ', with anything containing nuts hidden' : ''}. ${loginNote} The server checks the same rules when they send their week.`;
   $('#menus').innerHTML = GROUPS.map(g => `<label style="--g:var(--${g})">${g === 'extra' ? 'Extras (treats count)' : BOX.find(k => k[0] === g)[1]}<textarea data-menu="${g}" aria-label="Choices for ${g}">${esc((e.menu[g] || []).join('\n'))}</textarea></label>`).join('')
     + `<div style="display:grid;align-content:end"><button class="ghost" data-act="resetmenu">Reset to the ${e.kind === 'adult' ? 'grown-up' : 'child'} starter menu</button></div>`;
+  const foods = [...new Set(GROUPS.flatMap(g => e.menu[g] || []))];
+  $('#itemingr').innerHTML = foods.map(f => `<label class="ii"><span>${esc(f)}</span><input data-ii="${esc(f.trim().toLowerCase())}" data-name="${esc(f.trim())}" value="${esc(ingredientsFor(state, f).join(', '))}" autocomplete="off" aria-label="What to buy for ${esc(f)}"></label>`).join('');
   $('#pdays').innerHTML = SCHOOL_DAYS.map(d => `<button data-act="day" data-d="${d}" aria-pressed="${e.days.includes(d)}">${DN[d].slice(0, 3)}</button>`).join('');
   const days = DAYS.filter(d => e.days.includes(d)), boxes = lunchOf(e);
   const skip = skipOf(e);
@@ -206,21 +209,23 @@ function renderDinners() {
     <details${n ? '' : ' open'}><summary>Ingredients (${n}) for the shopping list</summary><textarea data-s="dinners" data-d="${d}" data-f="ingr" placeholder="One per line">${esc(b.ingr)}</textarea></details></div></li>`;
   }).join('');
 }
+/** The week's shopping list, grouped by shop section with amounts added up (see shopping.js). */
 function shopItems() {
-  const w = week(), out = { Dinners: [], Lunches: [], Other: [] }, seen = new Set();
-  const add = (grp, v) => { v = (v || '').trim(); const k = v.toLowerCase(); if (!v || seen.has(k) || /^(water|leftover)/i.test(v)) return; seen.add(k); out[grp].push(v); };
-  DAYS.forEach(d => (w.dinners[d]?.ingr || '').split('\n').forEach(v => add('Dinners', v)));
-  if (isParent()) {
-    for (const e of state.eaters) daysOf(e).forEach(d => BOX.forEach(([g]) => add('Lunches', w.lunch[e.id]?.[d]?.[g])));
-    SCHOOL_DAYS.forEach(d => ME.forEach(([g]) => add('Lunches', w.me[d]?.[g])));
-  } else (w.lunchItems || []).forEach(v => add('Lunches', v));
-  w.more.forEach(v => add('Other', v));
-  return out;
+  const w = week(), lines = [];
+  DAYS.forEach(d => (w.dinners[d]?.ingr || '').split('\n').forEach(text => text.trim() && lines.push({ text, from: 'dinner' })));
+  (isParent() ? lunchLines(state, wk) : (w.lunchItems || [])).forEach(text => lines.push({ text, from: 'lunch' }));
+  w.more.forEach(text => lines.push({ text, from: 'extra' }));
+  return buildShopping(lines, { sections: state.sections || {}, staples: state.staples ?? DEFAULT_STAPLES });
 }
 function renderShop() {
-  const w = week();
-  const html = Object.entries(shopItems()).filter(([, l]) => l.length).map(([g, l]) => `<section><h3>${g}</h3>${l.map(v => { const got = w.got.includes(v.toLowerCase()); return `<label class="${got ? 'got' : ''}"><input type="checkbox" data-act="got" data-v="${esc(v.toLowerCase())}" ${got ? 'checked' : ''}><span>${esc(v)}</span></label>`; }).join('')}</section>`).join('');
+  const w = week(), groups = shopItems();
+  const sectionPick = it => `<select class="sect" data-act="sect" data-k="${esc(it.key)}" aria-label="Shop section for ${esc(it.name)}">${SECTIONS.map(([id, t]) => `<option value="${id}" ${id === it.section ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const html = groups.map(g => `<section><h3>${g.title}</h3>${g.id === 'staples' ? '<p class="samp" style="margin:0 0 6px">Usually in the cupboard. Check before you go.</p>' : ''}${g.items.map(it => {
+    const got = w.got.includes(it.key);
+    return `<div class="srow${got ? ' got' : ''}"><label><input type="checkbox" data-act="got" data-v="${esc(it.key)}" ${got ? 'checked' : ''}><span>${esc(it.name)}${it.amount ? ` <small>${esc(it.amount)}</small>` : ''}</span></label>${g.id === 'staples' ? '' : sectionPick(it)}</div>`;
+  }).join('')}</section>`).join('');
   $('#shoplist').innerHTML = html || '<p class="empty">Nothing yet. Plan some dinners and lunches and their ingredients land here.</p>';
+  if (document.activeElement !== $('#staples')) $('#staples').value = (state.staples ?? DEFAULT_STAPLES).join('\n');
 }
 function renderIdeas() {
   $('#favs').innerHTML = state.favourites.map((f, i) => `<div class="fav"><input data-s="fav" data-d="${i}" data-f="name" value="${esc(f.name)}" placeholder="Dinner name"><textarea data-s="fav" data-d="${i}" data-f="ingr" rows="4" placeholder="Ingredients, one per line">${esc(f.ingr)}</textarea><button class="ghost" data-act="delfav" data-d="${i}">Remove</button></div>`).join('') || '<p class="empty">No favourites yet.</p>';
@@ -268,6 +273,7 @@ async function loginCall(url, method, body, done) {
 }
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.dataset?.act === 'sect' && canMeals()) { (state.sections ||= {})[t.dataset.k] = t.value; markDirty(); renderShop(); return; }
   if (t.dataset?.act === 'lmeals') { loginCall(`api/logins/${encodeURIComponent(t.dataset.n)}`, 'PATCH', { meals: t.checked }, () => t.checked ? `${t.dataset.n} can now plan family meals: dinners, the shopping list and favourites.` : `${t.dataset.n} can no longer plan family meals.`); return; }
   if (t.dataset?.act !== 'lrole') return;
   loginCall(`api/logins/${encodeURIComponent(t.dataset.n)}`, 'PATCH', { role: t.value }, () => `${t.dataset.n} can now: ${ROLE_LABEL[t.value].toLowerCase()}.`);
@@ -408,6 +414,16 @@ $('#dislikes').addEventListener('input', ev => { E().dislikes = ev.target.value;
 $('#nutfree').addEventListener('change', ev => { E().nutFree = ev.target.checked; markDirty(); recheck(); });
 $('#treats').addEventListener('change', ev => { E().treats = +ev.target.value; markDirty(); });
 $('#maxrep').addEventListener('change', ev => { E().maxRep = +ev.target.value; markDirty(); });
+$('#staples').addEventListener('input', ev => { if (!canMeals()) return; state.staples = ev.target.value.split('\n').map(x => x.trim()).filter(Boolean); markDirty(); });
+$('#staples').addEventListener('change', () => renderShop());
+$('#itemingr').addEventListener('input', ev => {
+  const k = ev.target.dataset.ii; if (!k) return;
+  const list = ev.target.value.split(',').map(x => x.trim()).filter(Boolean);
+  const dflt = DEFAULT_ITEM_INGREDIENTS[k] || [ev.target.dataset.name];
+  state.itemIngredients ||= {};
+  if (!list.length || list.join('|').toLowerCase() === dflt.join('|').toLowerCase()) delete state.itemIngredients[k]; else state.itemIngredients[k] = list;
+  markDirty();
+});
 $('#premind').addEventListener('change', ev => {
   const k = ev.target.dataset.rem; if (!k) return;
   const e = E(); e.remind = { on: true, day: 'sun', time: '17:00', nudge: false, ...(e.remind || {}), [k]: ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value };
@@ -462,7 +478,7 @@ document.addEventListener('click', ev => {
     markDirty(); b.textContent = 'Saved ✓'; renderDatalists();
   }
   else if (a === 'delfav') { state.favourites.splice(+d, 1); markDirty(); renderIdeas(); }
-  else if (a === 'got') { const v = b.dataset.v, i = w.got.indexOf(v); i < 0 ? w.got.push(v) : w.got.splice(i, 1); b.closest('label').classList.toggle('got', i < 0); markDirty(); }
+  else if (a === 'got') { const v = b.dataset.v, i = w.got.indexOf(v); i < 0 ? w.got.push(v) : w.got.splice(i, 1); b.closest('.srow').classList.toggle('got', i < 0); markDirty(); }
 });
 
 $('#prev').onclick = () => { wk = shiftKey(wk, -7); render(); };
@@ -475,7 +491,8 @@ $('#addbtn').onclick = addMore;
 $('#additem').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addMore(); } });
 $('#copyshop').onclick = async () => {
   const w = week();
-  const text = Object.entries(shopItems()).filter(([, l]) => l.length).map(([g, l]) => g + '\n' + l.filter(v => !w.got.includes(v.toLowerCase())).map(v => '- ' + v).join('\n')).join('\n\n');
+  const text = shopItems().map(g => [g, g.items.filter(it => !w.got.includes(it.key))]).filter(([, l]) => l.length)
+    .map(([g, l]) => g.title + '\n' + l.map(it => `- ${it.name}${it.amount ? ` (${it.amount})` : ''}`).join('\n')).join('\n\n');
   try { await navigator.clipboard.writeText(text); $('#copymsg').textContent = 'Copied'; } catch (x) { $('#copymsg').textContent = 'Copy was blocked by the browser'; }
 };
 const logout = async () => { if (dirty) await save(); await api('logout', { method: 'POST' }).catch(() => {}); location.href = 'login'; };

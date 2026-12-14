@@ -111,3 +111,14 @@ test('they still pick only their own lunches', async () => {
   assert.equal(plan.state.weeks['2026-12-14'].lunch.p2.mon.starch, 'Bagel', 'saved to her own lunches, not p1');
   assert.equal(plan.state.weeks['2026-12-14'].lunch.p1.tue.starch, 'Pitta pocket');
 });
+
+test('they can also change shop sections and cupboard staples', async () => {
+  await giveMeals();
+  const { agent } = await login('alexandra', 'eaterpass1');
+  const v = (await agent.get('/api/state')).body.version;
+  await agent.patch('/api/meals').set(H).send({ version: v, sections: { hummus: 'dairy' }, staples: ['Salt'] }).expect(200);
+  const s = (await agent.get('/api/state')).body.state;
+  assert.deepEqual(s.sections, { hummus: 'dairy' });
+  assert.deepEqual(s.staples, ['Salt']);
+  await agent.patch('/api/meals').set(H).send({ version: v + 1, sections: { hummus: 'garden' } }).expect(400);
+});

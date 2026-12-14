@@ -46,6 +46,16 @@ API (all JSON; every change needs the header `X-Requested-With: fetch`):
 - `PUT /api/state` (grown-ups): `{ version, state }`. Returns 409 with the latest plan if someone else saved first.
 - `POST /api/picks`: `{ week, picks }`. `picks` can be one day or several, so a week can be saved a day at a time; the reply says whether the week is now `complete`. Pickers can send this week or next week. Rule breaks come back as 422 with a list of `errors`.
 
+## The shopping list
+
+The list is built from dinner ingredients, lunches and anything added by hand:
+- **Lunch foods become what you buy.** "Tuna & sweetcorn" becomes tinned tuna, sweetcorn and mayonnaise, counted per lunch ("Cucumber · 3 lunches"). The starter menus come with these filled in; edit them under a person's picker settings → "Shopping: what to buy for each food". A food with nothing set is bought as itself.
+- **Amounts add up.** "2 onions" + "1 onion" makes "Onions × 3", and "500g beef mince" + "0.5kg beef mince" makes "1 kg". Tins, packs, jars, bunches, ml and l work too. Singular and plural count as the same thing.
+- **Shop sections.** Items are grouped as fruit & veg, bakery, meat & fish, dairy & eggs, chilled, tins & cupboard, frozen and other, guessed from the name. Move an item with the section menu beside it, and the planner remembers.
+- **Cupboard staples** (oil, salt, mayonnaise and so on) go under "Check you have". The list is editable at the bottom of the Shopping list tab.
+
+Anyone who plans meals can move sections and edit the staples. The logic is in `public/shopping.js`.
+
 ## Skipping a day
 
 On the Lunchboxes tab, each day's card has a **No packed lunch** button, for a trip, an inset day or school dinners that day. The day shows as "no lunch" in that person's picker. It's left off the shopping list, and doesn't count towards the week being picked or towards reminders. Only grown-ups who run the planner can skip days.
