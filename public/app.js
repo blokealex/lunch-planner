@@ -164,6 +164,22 @@ function renderLunch() {
   $('#openpick').textContent = `Open ${e.name ? e.name + "'s" : 'their'} picker`;
   $('#preq').innerHTML = NEED.map(g => `<button data-act="req" data-g="${g}" aria-pressed="${req.includes(g)}">${label(g).replace(/^./, c => c.toUpperCase())}</button>`).join('');
   const loginNote = e.login ? `They log in as "${e.login}".` : e.name ? `With no login name here, the login "${e.name.trim().toLowerCase()}" opens this picker.` : 'Add their name or login name so their picker can find them.';
+  const rm = { on: true, day: 'sun', time: '17:00', nudge: false, ...(e.remind || {}) };
+  const hours = Array.from({ length: 16 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
+  $('#premind').innerHTML = `<label class="tog"><input type="checkbox" data-rem="on" ${rm.on ? 'checked' : ''}> Remind them to pick next week's lunches</label>
+    <label class="field">On<select data-rem="day">${DAYS.map(d => `<option value="${d}" ${d === rm.day ? 'selected' : ''}>${DN[d]}</option>`).join('')}</select></label>
+    <label class="field">At<select data-rem="time">${hours.map(h => `<option ${h === rm.time ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
+    <label class="tog"><input type="checkbox" data-rem="nudge" ${rm.nudge ? 'checked' : ''}> Also nudge on Monday at 7am if this week isn't picked</label>
+    <p class="samp" id="premdev" style="flex-basis:100%;margin:0"></p>`;
+  const login = (e.login || e.name || '').trim().toLowerCase();
+  api('api/push/summary').then(r => {
+    const el = $('#premdev'); if (!el || !r.ok) return;
+    const n = r.body.devices[login] || 0;
+    el.textContent = !r.body.enabled ? "Notifications aren't set up on this planner yet, so no reminders will go out."
+      : !login ? 'Add their name or login name so reminders can reach them.'
+      : n ? `${who} has notifications on for ${n} device${n === 1 ? '' : 's'}.`
+      : `${who} hasn't turned notifications on yet. They do that from the Notifications button at the top (on an iPhone or iPad, open the planner from the Home Screen first).`;
+  }).catch(() => {});
   $('#pkhelp').textContent = `${who} has to pick ${listWords(req.map(label))} for every lunch before moving on; the rest are optional. They only see the foods listed below${e.nutFree ? ', with anything containing nuts hidden' : ''}. ${loginNote} The server checks the same rules when they send their week.`;
   $('#menus').innerHTML = GROUPS.map(g => `<label style="--g:var(--${g})">${g === 'extra' ? 'Extras (treats count)' : BOX.find(k => k[0] === g)[1]}<textarea data-menu="${g}" aria-label="Choices for ${g}">${esc((e.menu[g] || []).join('\n'))}</textarea></label>`).join('')
     + `<div style="display:grid;align-content:end"><button class="ghost" data-act="resetmenu">Reset to the ${e.kind === 'adult' ? 'grown-up' : 'child'} starter menu</button></div>`;
@@ -365,6 +381,11 @@ $('#dislikes').addEventListener('input', ev => { E().dislikes = ev.target.value;
 $('#nutfree').addEventListener('change', ev => { E().nutFree = ev.target.checked; markDirty(); recheck(); });
 $('#treats').addEventListener('change', ev => { E().treats = +ev.target.value; markDirty(); });
 $('#maxrep').addEventListener('change', ev => { E().maxRep = +ev.target.value; markDirty(); });
+$('#premind').addEventListener('change', ev => {
+  const k = ev.target.dataset.rem; if (!k) return;
+  const e = E(); e.remind = { on: true, day: 'sun', time: '17:00', nudge: false, ...(e.remind || {}), [k]: ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value };
+  markDirty();
+});
 $('#menus').addEventListener('input', ev => { const g = ev.target.dataset.menu; if (!g) return; E().menu[g] = ev.target.value.split('\n').map(s => s.trim()).filter(Boolean); markDirty(); renderDatalists(); });
 $('#addperson').onclick = () => { const e = newEater({ kind: 'adult', days: ['mon', 'tue', 'wed', 'thu', 'fri'] }); state.eaters.push(e); sel = e.id; markDirty(); renderLunch(); renderDatalists(); $('#pname').focus(); };
 $('#delperson').onclick = () => {

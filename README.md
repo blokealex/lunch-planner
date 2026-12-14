@@ -39,10 +39,22 @@ API (all JSON; every change needs the header `X-Requested-With: fetch`):
 
 - `POST /login`, `POST /logout`
 - `GET /api/me`: name, role, and this and next week's Mondays
-- `GET/POST /api/logins`, `PATCH/DELETE /api/logins/:name` (grown-ups who plan): manage logins
+- `GET/POST /api/logins`, `PATCH/DELETE /api/logins/:name` (grown-ups who plan): manage logins, including `meals` (can plan family meals)
+- `PATCH /api/meals` (logins that can plan meals): `{ version, weeks: { <week>: { dinners, got, more } }, favourites }`
+- `GET /api/push`, `POST/DELETE /api/push/devices`, `PATCH /api/push/prefs`, `POST /api/push/test`: notifications
 - `GET /api/state`: the whole plan for grown-ups; for kids, only what the picker needs
 - `PUT /api/state` (grown-ups): `{ version, state }`. Returns 409 with the latest plan if someone else saved first.
 - `POST /api/picks`: `{ week, picks }`. Pickers can send this week or next week. Rule breaks come back as 422 with a list of `errors`.
+
+## Notifications and reminders
+
+The planner can be added to a phone's Home Screen, and can send notifications (web push):
+- **When someone sends their lunches**, to anyone who plans meals and has asked for it (Notifications button → "Tell me when someone sends their lunches").
+- **Reminders to pick lunches**, set per person on the Lunchboxes tab: a weekly reminder about next week (default Sunday 5pm, UK time), and an optional Monday 7am nudge about this week. Nobody is reminded about a week they've already sent.
+
+Each device signs up from the **Notifications** button. On iPhone and iPad, that only works once the planner has been added to the Home Screen (Share → Add to Home Screen) and opened from there.
+
+Setup: run `npm run make-push-keys` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (`LUNCH_VAPID_…` on Netlify). Without them, notifications are switched off and everything else works. Self-hosted, `server.js` checks for due reminders every 15 minutes. On Netlify, a scheduled function in the website repo does it every hour.
 
 ## Security notes
 

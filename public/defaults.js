@@ -21,6 +21,9 @@ export const ADULT_SUGGESTIONS = {
 
 const NEED = ['starch', 'protein', 'veg', 'fruit', 'dairy']; // same as rules.js
 
+/** When to remind someone to pick their lunches (see lib/reminders.js). */
+export const DEFAULT_REMIND = { on: true, day: 'sun', time: '17:00', nudge: false };
+
 /** A new lunch eater. kind is 'child' or 'adult'. */
 export function newEater({ id, name = '', login = '', kind = 'child', days = ['tue', 'wed', 'thu'] } = {}) {
   return {
@@ -31,7 +34,8 @@ export function newEater({ id, name = '', login = '', kind = 'child', days = ['t
     treats: 1,
     maxRep: 2,
     required: kind === 'child' ? NEED.slice() : ['starch', 'protein', 'veg', 'fruit'],
-    menu: structuredClone(kind === 'child' ? SUGGESTIONS : ADULT_SUGGESTIONS)
+    menu: structuredClone(kind === 'child' ? SUGGESTIONS : ADULT_SUGGESTIONS),
+    remind: { ...DEFAULT_REMIND }
   };
 }
 
@@ -70,5 +74,6 @@ export function migrate(state, firstChildLogin = '') {
     for (const k of ['kidName', 'kidDays', 'menu', 'nutFree', 'dislikes', 'treats', 'maxRep', 'pin']) delete s[k];
   }
   s.weeks ||= {}; s.picked ||= {}; s.favourites ||= [];
+  for (const e of s.eaters) e.remind = { ...DEFAULT_REMIND, ...(e.remind || {}) };
   return s;
 }
