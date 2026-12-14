@@ -34,7 +34,7 @@ test('a grown-up adds a login in the app, and it works with no redeploy', async 
   const { agent } = await login('alex', 'parentpass');
   const add = await agent.post('/api/logins').set(H).send({ name: 'Jo', role: 'eater', password: 'a-long-password' });
   assert.equal(add.status, 200, JSON.stringify(add.body));
-  assert.deepEqual(add.body.logins.find(l => l.name === 'jo'), { name: 'jo', role: 'eater', inApp: true, inSetting: false });
+  assert.deepEqual(add.body.logins.find(l => l.name === 'jo'), { name: 'jo', role: 'eater', meals: false, inApp: true, inSetting: false });
   const j = await login('jo', 'a-long-password');
   assert.equal(j.r.status, 200);
   assert.equal(j.r.body.go, 'app#pick');

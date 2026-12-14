@@ -31,7 +31,14 @@ async function api(url, opts = {}) {
 let me = null, state = null, version = 0, saveTimer = null, saving = false, dirty = false;
 let wk = dateKey(mondayOf(new Date()));
 let sel = null; // the lunch eater shown on the Lunchboxes tab and in the parent's view of the picker
-const isPicker = () => me?.role === 'child' || me?.role === 'eater';
+const isParent = () => me?.role === 'parent';
+const isPicker = () => !isParent();
+const canMeals = () => isParent() || !!me?.meals; // may edit dinners, the shopping list and favourites
+const hasPicker = () => !isParent() && !!state?.eaters?.length;
+/** The tabs this login can open, first one is where they land. */
+const allowedTabs = () => isParent() ? ['lunchbox', 'dinners', 'my-lunches', 'shopping', 'ideas', 'logins', 'pick']
+  : canMeals() ? ['dinners', 'shopping', 'ideas', ...(hasPicker() ? ['pick'] : [])] : ['pick'];
+const kidMode = () => !canMeals() && tab === 'pick';
 const E = () => state.eaters.find(e => e.id === sel) || state.eaters[0];
 const nameOf = e => e?.name || (e?.kind === 'adult' ? 'This person' : 'Your child');
 
@@ -46,7 +53,7 @@ const listWords = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + '
 
 function setMsg(t) { $('#savemsg').textContent = t; }
 function markDirty() {
-  if (isPicker()) return;
+  if (!canMeals()) return;
   dirty = true; setMsg('Saving…');
   clearTimeout(saveTimer); saveTimer = setTimeout(save, 800);
 }
@@ -54,11 +61,18 @@ async function save() {
   if (saving) { saveTimer = setTimeout(save, 400); return; }
   if (!dirty) return;
   saving = true; dirty = false;
-  const r = await api('api/state', { method: 'PUT', body: JSON.stringify({ version, state }) }).catch(() => null);
+  // Planners save the whole plan; someone who only plans meals saves just dinners, the shopping list and favourites.
+  const r = isParent()
+    ? await api('api/state', { method: 'PUT', body: JSON.stringify({ version, state }) }).catch(() => null)
+    : await api('api/meals', { method: 'PATCH', body: JSON.stringify({ version, favourites: state.favourites, weeks: Object.fromEntries(Object.entries(state.weeks).map(([k, w]) => [k, { dinners: w.dinners || {}, got: w.got || [], more: w.more || [] }])) }) }).catch(() => null);
   saving = false;
   if (!r) { dirty = true; setMsg('Offline: not saved yet'); saveTimer = setTimeout(save, 5000); return; }
   if (r.ok) { version = r.body.version; setMsg(dirty ? 'Saving…' : 'All changes saved'); return; }
-  if (r.status === 409) { state = r.body.state; version = r.body.version; setMsg('Someone else saved; showing their version'); render(); return; }
+  if (r.status === 409) {
+    if (r.body.state) { state = r.body.state; version = r.body.version; }
+    else { const f = await api('api/state').catch(() => null); if (f?.ok) { state = f.body.state; version = f.body.version; tidyState(); } }
+    setMsg('Someone else saved; showing their version'); render(); return;
+  }
   setMsg(r.body.error || 'Could not save');
 }
 
@@ -173,8 +187,10 @@ function shopItems() {
   const w = week(), out = { Dinners: [], Lunches: [], Other: [] }, seen = new Set();
   const add = (grp, v) => { v = (v || '').trim(); const k = v.toLowerCase(); if (!v || seen.has(k) || /^(water|leftover)/i.test(v)) return; seen.add(k); out[grp].push(v); };
   DAYS.forEach(d => (w.dinners[d]?.ingr || '').split('\n').forEach(v => add('Dinners', v)));
-  for (const e of state.eaters) e.days.forEach(d => BOX.forEach(([g]) => add('Lunches', w.lunch[e.id]?.[d]?.[g])));
-  SCHOOL_DAYS.forEach(d => ME.forEach(([g]) => add('Lunches', w.me[d]?.[g])));
+  if (isParent()) {
+    for (const e of state.eaters) e.days.forEach(d => BOX.forEach(([g]) => add('Lunches', w.lunch[e.id]?.[d]?.[g])));
+    SCHOOL_DAYS.forEach(d => ME.forEach(([g]) => add('Lunches', w.me[d]?.[g])));
+  } else (w.lunchItems || []).forEach(v => add('Lunches', v));
   w.more.forEach(v => add('Other', v));
   return out;
 }
@@ -199,7 +215,7 @@ function suggest(e, day) {
 }
 
 // ---------- logins ----------
-const ROLE_LABEL = { parent: 'Plan the meals', eater: 'Pick own lunches (grown-up)', child: 'Pick own lunches (child)' };
+const ROLE_LABEL = { parent: 'Run the planner (everything)', eater: 'Pick own lunches (grown-up)', child: 'Pick own lunches (child)' };
 let loginData = null;
 function loginMsg(text, ok = true) { const m = $('#lmsg'); m.textContent = text; m.className = 'lmsg ' + (ok ? 'ok' : 'bad'); }
 async function renderLogins() {
@@ -215,7 +231,8 @@ function drawLogins() {
     const self = l.name === you, n = esc(l.name);
     const where = l.inApp && l.inSetting ? 'Set here, and in the Netlify setting' : l.inApp ? 'Set here' : 'Netlify setting';
     return `<tr><td>${n}${self ? ' <small style="font:600 14px \'Nunito Sans\',sans-serif;color:var(--soft)">(you)</small>' : ''}</td>
-      <td><select data-act="lrole" data-n="${n}" aria-label="What ${n} can do" ${self ? 'disabled' : ''}>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${k === l.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td><select data-act="lrole" data-n="${n}" aria-label="What ${n} can do" ${self ? 'disabled' : ''}>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${k === l.role ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        ${l.role === 'parent' ? '' : `<label class="tog" style="min-height:36px;margin-top:6px;font-size:15px"><input type="checkbox" data-act="lmeals" data-n="${n}" ${l.meals ? 'checked' : ''}> Can plan family meals</label>`}</td>
       <td><div class="lacts"><input type="password" id="pw-${n}" placeholder="New password" autocomplete="new-password" aria-label="New password for ${n}"><button class="ghost" data-act="lpw" data-n="${n}">Set</button></div><div class="where">${where}</div></td>
       <td><div class="lacts"><button class="ghost" data-act="lout" data-n="${n}">Log out everywhere</button>${self ? '' : `<button class="ghost" data-act="ldel" data-n="${n}">Remove</button>`}</div></td></tr>`;
   }).join('');
@@ -227,7 +244,9 @@ async function loginCall(url, method, body, done) {
   loginData.logins = r.body.logins; drawLogins(); loginMsg(done(r.body));
 }
 document.addEventListener('change', ev => {
-  const t = ev.target; if (t.dataset?.act !== 'lrole') return;
+  const t = ev.target;
+  if (t.dataset?.act === 'lmeals') { loginCall(`api/logins/${encodeURIComponent(t.dataset.n)}`, 'PATCH', { meals: t.checked }, () => t.checked ? `${t.dataset.n} can now plan family meals: dinners, the shopping list and favourites.` : `${t.dataset.n} can no longer plan family meals.`); return; }
+  if (t.dataset?.act !== 'lrole') return;
   loginCall(`api/logins/${encodeURIComponent(t.dataset.n)}`, 'PATCH', { role: t.value }, () => `${t.dataset.n} can now: ${ROLE_LABEL[t.value].toLowerCase()}.`);
 });
 $('#addlogin').addEventListener('submit', ev => {
@@ -258,7 +277,7 @@ function renderPick() {
   $('#pk-title').textContent = e.name ? `${e.name}, choose your lunches` : 'Choose your lunches';
   $('#pk-weeks').innerHTML = [[me.thisWeek, 'This week'], [me.nextWeek, 'Next week']].map(([k, l]) => `<button data-act="pkweek" data-w="${k}" aria-pressed="${k === tk}">${l} <small>${short(fromKey(k))}</small></button>`).join('');
   $('#pk-sub').textContent = `For the week of ${short(fromKey(tk))}. Pick one from each box marked "pick one".`;
-  $('#pk-exit').textContent = isPicker() ? 'Log out' : 'Back to the planner';
+  $('#pk-exit').textContent = !canMeals() ? 'Log out' : 'Back to the planner';
   if (!days.length) { $('#pk-days').innerHTML = ''; $('#pk-body').innerHTML = '<p class="empty">No lunch days are set up yet. Ask whoever plans the meals to choose them.</p>'; $('#pk-foot').innerHTML = ''; return; }
   if (!days.includes(pkDay)) pkDay = days.find(d => !pkDone(boxes[d], e)) || days[0];
   $('#pk-days').innerHTML = days.map(d => `<button data-act="pkday" data-d="${d}" aria-pressed="${d === pkDay}">${DN[d]}${pkDone(boxes[d], e) ? ' ✓' : ''}</button>`).join('');
@@ -286,7 +305,7 @@ async function sendPicks() {
   if (!r) { $('#pk-errs').innerHTML = '<li>No connection. Try again in a moment.</li>'; renderPick(); return; }
   if (!r.ok) { $('#pk-errs').innerHTML = (r.body.errors || [r.body.error || 'Could not send']).map(x => `<li>${esc(x)}</li>`).join(''); renderPick(); return; }
   try { localStorage.removeItem(draftKey(e)); } catch (x) {}
-  if (!isPicker()) { version = r.body.version; ((state.picked ||= {})[tk] ||= {})[e.id] = new Date().toISOString(); }
+  version = r.body.version; ((state.picked ||= {})[tk] ||= {})[e.id] = new Date().toISOString();
   pkSent = true; renderPick();
 }
 
@@ -297,14 +316,17 @@ function render() {
   const end = fromKey(shiftKey(wk, 6));
   $('#wklabel').textContent = `${short(fromKey(wk))} – ${short(end)}`;
   TABS.forEach(t => { $('#p-' + t).hidden = t !== tab; const a = $(`#tabs a[data-tab="${t}"]`); if (!a) return; a.removeAttribute('aria-current'); if (t === tab) a.setAttribute('aria-current', 'page'); });
-  document.body.classList.toggle('kidmode', tab === 'pick');
-  $('.top h1').textContent = tab === 'pick' ? 'Lunch picker' : 'Family meal planner';
+  const ok = allowedTabs();
+  document.querySelectorAll('#tabs a').forEach(a => { a.hidden = !ok.includes(a.dataset.tab) || (a.dataset.tab === 'pick' && isParent()); });
+  document.body.classList.toggle('kidmode', kidMode());
+  $('.top h1').textContent = kidMode() ? 'Lunch picker' : 'Family meal planner';
   renderDatalists();
   ({ lunchbox: renderLunch, dinners: renderDinners, 'my-lunches': renderMe, shopping: renderShop, ideas: renderIdeas, logins: renderLogins, pick: renderPick })[tab]();
 }
 function route() {
   const h = location.hash.slice(1);
-  tab = isPicker() ? 'pick' : TABS.includes(h) ? h : 'lunchbox';
+  const ok = allowedTabs();
+  tab = ok.includes(h) ? h : ok[0];
   if (tab !== 'pick') pkSent = false;
   render();
 }
@@ -316,7 +338,7 @@ document.addEventListener('focusin', ev => {
   if (t.matches?.('.cmp input')) requestAnimationFrame(() => { const n = t.value.length; try { t.setSelectionRange(n, n); } catch (x) {} });
 });
 document.addEventListener('input', ev => {
-  const t = ev.target, s = t.dataset.s; if (!s || isPicker()) return;
+  const t = ev.target, s = t.dataset.s; if (!s || (!isParent() && !(canMeals() && ['dinners', 'fav'].includes(s)))) return;
   const d = t.dataset.d, f = t.dataset.f, v = t.type === 'checkbox' ? t.checked : t.value;
   if (s === 'fav') { state.favourites[+d][f] = v; markDirty(); return; }
   const w = week();
@@ -364,7 +386,7 @@ document.addEventListener('click', ev => {
   if (a === 'lpw') { const i = $('#pw-' + CSS.escape(b.dataset.n)); const n = b.dataset.n; if (!i.value) { i.focus(); return; } loginCall(`api/logins/${encodeURIComponent(n)}`, 'PATCH', { password: i.value }, () => `New password set for ${n}. They've been logged out everywhere else.`); return; }
   if (a === 'lout') { const n = b.dataset.n; if (!confirm(`Log ${n} out on every device?`)) return; loginCall(`api/logins/${encodeURIComponent(n)}`, 'PATCH', { signOut: true }, () => `${n} has been logged out everywhere${n === loginData.you ? ' else' : ''}.`); return; }
   if (a === 'ldel') { const n = b.dataset.n; if (!confirm(`Remove the login ${n}?`)) return; loginCall(`api/logins/${encodeURIComponent(n)}`, 'DELETE', null, body => body.stillWorks ? `Removed ${n} from here and logged them out. They're also in the Netlify setting, so that password still works until you take them out of LUNCH_USERS.` : `Removed ${n}.`); return; }
-  if (isPicker()) return;
+  if (!isParent() && !(canMeals() && ['fav', 'delfav', 'got'].includes(a))) return;
   const w = week(), e = E();
   if (a === 'person') { sel = b.dataset.id; pkWk = null; renderLunch(); renderDatalists(); }
   else if (a === 'kind') { e.kind = b.dataset.k; markDirty(); renderLunch(); }
@@ -404,11 +426,15 @@ $('#copyshop').onclick = async () => {
 };
 const logout = async () => { if (dirty) await save(); await api('logout', { method: 'POST' }).catch(() => {}); location.href = 'login'; };
 $('#logout').onclick = logout;
-$('#pk-exit').onclick = () => { if (isPicker()) logout(); else location.hash = 'lunchbox'; };
+$('#pk-exit').onclick = () => { if (!canMeals()) logout(); else location.hash = isParent() ? 'lunchbox' : 'dinners'; };
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', ev => { if (dirty || saving) { save(); ev.preventDefault(); } });
 
 // ---------- start ----------
+function tidyState() {
+  state.weeks ||= {}; state.favourites ||= []; state.picked ||= {}; state.eaters ||= [];
+  if (!state.eaters.some(e => e.id === sel)) sel = state.eaters[0]?.id || null;
+}
 (async () => {
   me = (await api('api/me')).body;
   const s = await api('api/state').catch(() => null);
@@ -419,9 +445,8 @@ window.addEventListener('beforeunload', ev => { if (dirty || saving) { save(); e
     return;
   }
   state = s.body.state; version = s.body.version;
-  state.weeks ||= {}; state.favourites ||= []; state.picked ||= {}; state.eaters ||= [];
-  sel = state.eaters[0]?.id || null;
-  if (isPicker()) { document.body.classList.add('child'); loadDrafts(E()); }
+  tidyState();
+  if (isPicker() && E()) loadDrafts(E());
   setMsg('All changes saved');
   route();
 })();

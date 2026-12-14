@@ -56,6 +56,7 @@ button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
       <a href="#shopping" data-tab="shopping">Shopping list</a>
       <a href="#ideas" data-tab="ideas">Favourites &amp; ideas</a>
       <a href="#logins" data-tab="logins">Logins</a>
+      <a href="#pick" data-tab="pick" hidden>My lunch picker</a>
     </nav>
   </div>
 </header>
@@ -244,7 +245,7 @@ h2{font-size:32px;margin:6px 0 14px}
   <h3 style="font-size:22px;margin:0 0 10px">Add a login</h3>
   <form class="addlogin" id="addlogin">
     <label class="field">Login name<input id="nl-name" autocomplete="off" autocapitalize="none" required></label>
-    <label class="field">Can<select id="nl-role"><option value="eater">Pick their own lunches (grown-up)</option><option value="child">Pick their own lunches (child)</option><option value="parent">Plan the meals</option></select></label>
+    <label class="field">Can<select id="nl-role"><option value="eater">Pick their own lunches (grown-up)</option><option value="child">Pick their own lunches (child)</option><option value="parent">Run the planner (everything)</option></select></label>
     <label class="field">Password<input id="nl-pw" type="password" autocomplete="new-password" required></label>
     <button>Add login</button>
   </form>
