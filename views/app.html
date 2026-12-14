@@ -116,6 +116,7 @@ main{padding:22px 0 60px}
 .pk-head h2{font-size:clamp(28px,4vw,40px);margin:0 0 4px}
 .pk-days{margin:14px 0 20px}
 .pk-days button{min-height:52px;font-size:18px;padding:0 16px}
+.pk-days button small{font-weight:600;font-size:14px;opacity:.75}
 .pk-row{border-radius:20px;padding:14px;margin-bottom:14px;background:var(--g)}
 .pk-row h3{font-size:22px;margin-bottom:10px}
 .pk-row h3 em{font-style:normal;font-size:16px;margin-left:8px}
@@ -191,6 +192,7 @@ h2{font-size:32px;margin:6px 0 14px}
 </style>
 <section class="panel" id="p-pick" hidden>
   <div class="pk-head"><h2 id="pk-title"></h2><p id="pk-sub" style="margin:0;color:var(--soft)"></p></div>
+  <div class="chips pk-days" id="pk-weeks" style="margin-bottom:0"></div>
   <div class="chips pk-days" id="pk-days"></div>
   <div id="pk-body"></div>
   <ul class="errs" id="pk-errs"></ul>

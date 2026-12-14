@@ -199,24 +199,32 @@ function suggest(e, day) {
 }
 
 // ---------- picker ----------
-const pkWeek = () => me.nextWeek;
-let pkDay = null, pkSent = false;
+let pkWk = null, pkDay = null, pkSent = false;
+const pkWeek = () => pkWk || (pkWk = defaultPkWeek(E()));
+/** This week while any of their lunch days are still to come and they haven't sent it; otherwise next week. */
+function defaultPkWeek(e) {
+  const today = (new Date().getDay() + 6) % 7, last = Math.max(-1, ...e.days.map(d => DAYS.indexOf(d)));
+  return today <= last && !state.picked?.[me.thisWeek]?.[e.id] ? me.thisWeek : me.nextWeek;
+}
 const pkDone = (b, e) => requiredOf(e).every(g => (b?.[g] || '').trim());
-const draftKey = e => `lp-picks-${e.id}-${pkWeek()}`;
+const draftKey = (e, k = pkWeek()) => `lp-picks-${e.id}-${k}`;
 function keepDraft(e) { try { localStorage.setItem(draftKey(e), JSON.stringify(lunchOf(e, pkWeek()))); } catch (x) {} }
-function loadDraft(e) {
-  try { const d = JSON.parse(localStorage.getItem(draftKey(e)) || 'null'); if (d && !state.picked?.[pkWeek()]?.[e.id]) week(pkWeek()).lunch[e.id] = d; } catch (x) {}
+function loadDrafts(e) {
+  for (const k of [me.thisWeek, me.nextWeek]) {
+    try { const d = JSON.parse(localStorage.getItem(draftKey(e, k)) || 'null'); if (d && !state.picked?.[k]?.[e.id]) week(k).lunch[e.id] = d; } catch (x) {}
+  }
 }
 function renderPick() {
   const e = E(), tk = pkWeek(), boxes = lunchOf(e, tk), days = e.days, req = requiredOf(e);
   const PK = e.kind === 'adult' ? PK_ADULT : PK_CHILD;
   $('#pk-title').textContent = e.name ? `${e.name}, choose your lunches` : 'Choose your lunches';
+  $('#pk-weeks').innerHTML = [[me.thisWeek, 'This week'], [me.nextWeek, 'Next week']].map(([k, l]) => `<button data-act="pkweek" data-w="${k}" aria-pressed="${k === tk}">${l} <small>${short(fromKey(k))}</small></button>`).join('');
   $('#pk-sub').textContent = `For the week of ${short(fromKey(tk))}. Pick one from each box marked "pick one".`;
   $('#pk-exit').textContent = isPicker() ? 'Log out' : 'Back to the planner';
   if (!days.length) { $('#pk-days').innerHTML = ''; $('#pk-body').innerHTML = '<p class="empty">No lunch days are set up yet. Ask whoever plans the meals to choose them.</p>'; $('#pk-foot').innerHTML = ''; return; }
   if (!days.includes(pkDay)) pkDay = days.find(d => !pkDone(boxes[d], e)) || days[0];
   $('#pk-days').innerHTML = days.map(d => `<button data-act="pkday" data-d="${d}" aria-pressed="${d === pkDay}">${DN[d]}${pkDone(boxes[d], e) ? ' ✓' : ''}</button>`).join('');
-  if (pkSent) { $('#pk-body').innerHTML = `<div class="done">Sent! Your lunches for next week are in the plan.</div>`; $('#pk-foot').innerHTML = ''; $('#pk-errs').innerHTML = ''; return; }
+  if (pkSent) { $('#pk-body').innerHTML = `<div class="done">Sent! Your lunches for ${tk === me.thisWeek ? 'this week' : 'next week'} are in the plan.</div>`; $('#pk-foot').innerHTML = ''; $('#pk-errs').innerHTML = ''; return; }
   const box = boxes[pkDay] || {};
   $('#pk-body').innerHTML = GROUPS.map(g => {
     const cur = box[g] || '', must = req.includes(g);
@@ -313,10 +321,11 @@ document.addEventListener('click', ev => {
   const a = b.dataset.act, d = b.dataset.d;
   if (a === 'pick') { const e = E(), box = (lunchOf(e, pkWeek())[pkDay] ||= {}), g = b.dataset.g; box[g] = box[g] === b.dataset.v && !requiredOf(e).includes(g) ? '' : b.dataset.v; $('#pk-errs').innerHTML = ''; keepDraft(e); renderPick(); return; }
   if (a === 'pkday') { pkDay = d; renderPick(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (a === 'pkweek') { pkWk = b.dataset.w; pkDay = null; pkSent = false; $('#pk-errs').innerHTML = ''; renderPick(); return; }
   if (a === 'pksend') { sendPicks(); return; }
   if (isPicker()) return;
   const w = week(), e = E();
-  if (a === 'person') { sel = b.dataset.id; renderLunch(); renderDatalists(); }
+  if (a === 'person') { sel = b.dataset.id; pkWk = null; renderLunch(); renderDatalists(); }
   else if (a === 'kind') { e.kind = b.dataset.k; markDirty(); renderLunch(); }
   else if (a === 'req') { const s = new Set(requiredOf(e)); s.has(b.dataset.g) ? s.delete(b.dataset.g) : s.add(b.dataset.g); if (!s.size) return; e.required = NEED.filter(g => s.has(g)); markDirty(); renderLunch(); }
   else if (a === 'resetmenu') { if (!confirm(`Replace ${nameOf(e)}'s menu with the ${e.kind === 'adult' ? 'grown-up' : 'child'} starter list?`)) return; e.menu = structuredClone(e.kind === 'adult' ? ADULT_SUGGESTIONS : SUGGESTIONS); markDirty(); renderLunch(); renderDatalists(); }
@@ -371,7 +380,7 @@ window.addEventListener('beforeunload', ev => { if (dirty || saving) { save(); e
   state = s.body.state; version = s.body.version;
   state.weeks ||= {}; state.favourites ||= []; state.picked ||= {}; state.eaters ||= [];
   sel = state.eaters[0]?.id || null;
-  if (isPicker()) { document.body.classList.add('child'); loadDraft(E()); }
+  if (isPicker()) { document.body.classList.add('child'); loadDrafts(E()); }
   setMsg('All changes saved');
   route();
 })();

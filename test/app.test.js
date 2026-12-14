@@ -66,7 +66,7 @@ test('a child sees only their own picker data and cannot overwrite the plan', as
   const s = await agent.get('/api/state').expect(200);
   assert.equal(s.body.state.favourites, undefined);
   assert.equal(s.body.state.eaters.length, 1);
-  assert.deepEqual(Object.keys(s.body.state.weeks), ['2026-12-07']);
+  assert.deepEqual(Object.keys(s.body.state.weeks), ['2026-11-30', '2026-12-07']);
   await agent.put('/api/state').set(H).send({ version: 0, state: {} }).expect(403);
 });
 
@@ -75,7 +75,10 @@ test('picks are checked by the server', async () => {
   const bad = await agent.post('/api/picks').set(H).send({ week: '2026-12-07', picks: { tue: pick, wed: pick, thu: pick } });
   assert.equal(bad.status, 422);
   assert.match(bad.body.errors.join(), /picked 3 times/);
-  await agent.post('/api/picks').set(H).send({ week: '2026-12-14', picks: {} }).expect(400);
+  const far = await agent.post('/api/picks').set(H).send({ week: '2026-12-14', picks: {} }).expect(400);
+  assert.match(far.body.errors.join(), /this week or next week/);
+  const thisWeek = await agent.post('/api/picks').set(H).send({ week: '2026-11-30', picks: varied });
+  assert.equal(thisWeek.status, 200, JSON.stringify(thisWeek.body));
   const good = await agent.post('/api/picks').set(H).send({ week: '2026-12-07', picks: varied });
   assert.equal(good.status, 200, JSON.stringify(good.body));
   const plan = await store.getPlan();
