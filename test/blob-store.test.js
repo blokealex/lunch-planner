@@ -45,3 +45,15 @@ test('logins come from the setting', async () => {
   const store = createBlobStore(fakeBlobs(), { users: [{ name: 'alex', role: 'parent', hash: 'x' }] });
   assert.equal((await store.getUsers())[0].name, 'alex');
 });
+
+test('logins and login limits work through Blobs too', async () => {
+  const { default: bcrypt } = await import('bcryptjs');
+  const { addLogin, checkPassword, recordFailure, isThrottled, LIMITS } = await import('../lib/auth.js');
+  const store = createBlobStore(fakeBlobs(), { users: [{ name: 'alex', role: 'parent', hash: await bcrypt.hash('parentpass', 4) }] });
+  await addLogin(store, { name: 'jo', role: 'eater', password: 'a-long-password' });
+  assert.equal((await checkPassword(store, 'jo', 'a-long-password'))?.role, 'eater');
+  assert.equal((await checkPassword(store, 'alex', 'parentpass'))?.role, 'parent');
+  for (let i = 0; i < LIMITS.perName; i++) await recordFailure(store, 'jo', '1.2.3.4');
+  assert.equal(await isThrottled(store, 'jo', '5.6.7.8'), true);
+  assert.equal(await isThrottled(store, 'alex', '5.6.7.8'), false);
+});
